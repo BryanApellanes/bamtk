@@ -1,0 +1,60 @@
+name: nightly
+
+# bamtk's nightly run (bamtk#168). It runs the framework unit tests on GitHub-hosted runners against the commits
+# bamtk records, and opens, updates or closes a `ci-failure` issue through report-ci-failure.yml. The repo-ci session
+# watches those issues and picks each one up.
+#
+# Triggers: a nightly schedule and manual dispatch only, never pull_request. A manual run can set
+# `simulate-failure` to prove that a failure opens an issue, and that the next clean run closes it.
+#
+# The framework repos covered so far are the CI pilots. Each repo's own caller workflow (bamtk#168 waves) adds it
+# here as it lands.
+
+on:
+  schedule:
+    - cron: '17 9 * * *'   # 09:17 UTC daily, off the top of the hour
+  workflow_dispatch:
+    inputs:
+      simulate-failure:
+        description: Fail on purpose, to check that a ci-failure issue opens (and that the next clean run closes it).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  framework:
+    name: framework (${{ matrix.repo }})
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [bam.base, bam.encryption]
+    uses: ./.github/workflows/framework-test.yml
+    with:
+      repo: ${{ matrix.repo }}
+      scripts-ref: ${{ github.sha }}
+
+  simulated-failure:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.simulate-failure }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail on purpose
+        run: |
+          echo "::error::simulated failure (workflow_dispatch with simulate-failure)"
+          exit 1
+
+  report:
+    needs: [framework, simulated-failure]
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    uses: ./.github/workflows/report-ci-failure.yml
+    with:
+      results: ${{ join(needs.*.result, ' ') }}
