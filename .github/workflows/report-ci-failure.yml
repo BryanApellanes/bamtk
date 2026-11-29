@@ -75,7 +75,7 @@ jobs:
                    --jq '.[] | select(.title == $ENV.TITLE) | .number' | head -1)
           if [ "$failed" -eq 1 ]; then
             jobs=$(gh run view "$RUN_ID" --json jobs \
-                     --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != null) | "- `\(.name)`: \(.conclusion)"' || true)
+                     --jq '.jobs[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped") | "- `\(.name)`: \(.conclusion)"' || true)
             [ -n "$jobs" ] || jobs="- (job list unavailable; see the run)"
             if [ -n "$open" ]; then
               printf 'Failed again: %s (`%s`, %s).\n\n%s\n' "$RUN_URL" "${SHA:0:7}" "$EVENT" "$jobs" | gh issue comment "$open" --body-file -
