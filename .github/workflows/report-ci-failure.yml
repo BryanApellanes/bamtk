@@ -1,0 +1,95 @@
+name: report-ci-failure
+
+# Reusable: keeps one open issue per failing scheduled workflow (bamtk#168, owner's answer to CI question 4,
+# 2026-11-28: "nightly failures should open issues").
+#
+# A caller adds one job after its scheduled jobs:
+#
+#   report:
+#     needs: [<every job of the nightly>]
+#     if: ${{ always() && github.event_name != 'pull_request' }}
+#     permissions:
+#       contents: read
+#       issues: write
+#       actions: read
+#     uses: BryanApellanes/bamtk/.github/workflows/report-ci-failure.yml@bamtk
+#     with:
+#       results: ${{ join(needs.*.result, ' ') }}
+#
+# - Something failed or was cancelled, and no `ci-failure` issue is open for this workflow: it opens one, labelled
+#   `ci-failure`, listing the failed jobs and linking the run.
+# - One is already open: it comments with the new run instead, so a red night doesn't pile up duplicates.
+# - Everything passed, and one is open: it comments that the workflow passed again and closes it.
+#
+# The repo-ci session watches every open `ci-failure` issue (~/.claude/scripts/ci-failure-watch.sh) and picks it up:
+# it adds it to Project #3, investigates, and fixes it or hands it to the lane that owns the failing code.
+#
+# Rules: this job holds `issues: write`, so it never checks out or runs repository code, and its callers never call
+# it on pull_request. Every value from the event or the run reaches the shell through `env:`, never `${{ }}` in
+# `run:`.
+
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: Space-separated results of the jobs being reported on (join(needs.*.result, ' ')).
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: report CI failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULTS: ${{ inputs.results }}
+      WORKFLOW: ${{ github.workflow }}
+      EVENT: ${{ github.event_name }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Open, update or close the ci-failure issue
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "pull_request_target" ]; then
+            echo "::error::report-ci-failure must not run on $EVENT"; exit 1
+          fi
+          title="CI failure: $WORKFLOW"
+          export TITLE="$title"
+          failed=0
+          for result in $RESULTS; do
+            case "$result" in success|skipped) ;; *) failed=1 ;; esac
+          done
+          gh label create ci-failure --color B60205 --description "A scheduled CI run failed; repo-ci investigates" 2>/dev/null || true
+          open=$(gh issue list --label ci-failure --state open --limit 100 --json number,title \
+                   --jq '.[] | select(.title == $ENV.TITLE) | .number' | head -1)
+          if [ "$failed" -eq 1 ]; then
+            jobs=$(gh run view "$RUN_ID" --json jobs \
+                     --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != null) | "- `\(.name)`: \(.conclusion)"' || true)
+            [ -n "$jobs" ] || jobs="- (job list unavailable; see the run)"
+            if [ -n "$open" ]; then
+              printf 'Failed again: %s (`%s`, %s).\n\n%s\n' "$RUN_URL" "${SHA:0:7}" "$EVENT" "$jobs" | gh issue comment "$open" --body-file -
+              echo "::warning::commented on #$open"
+            else
+              printf '## Description\nTL;DR The scheduled workflow **%s** failed: %s (`%s`, %s).\n\nFailed jobs:\n%s\n\nOpened by `report-ci-failure` (bamtk#168). The repo-ci session investigates every open `ci-failure` issue. A later passing run closes this issue.\n' \
+                "$WORKFLOW" "$RUN_URL" "${SHA:0:7}" "$EVENT" "$jobs" > "$RUNNER_TEMP/body.md"
+              url=$(gh issue create --title "$title" --label ci-failure --body-file "$RUNNER_TEMP/body.md")
+              echo "::warning::opened $url"
+            fi
+          elif [ -n "$open" ]; then
+            printf 'Passed again: %s (`%s`). Closing.\n' "$RUN_URL" "${SHA:0:7}" | gh issue comment "$open" --body-file -
+            gh issue close "$open" --reason completed
+            echo "closed #$open"
+          else
+            echo "all passed; no open ci-failure issue"
+          fi
