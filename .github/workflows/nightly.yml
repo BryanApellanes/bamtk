@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: [bam.base, bam.encryption]
+        repo: [bam.base, bam.encryption, bam.protocol]
     uses: ./.github/workflows/framework-test.yml
     with:
       repo: ${{ matrix.repo }}
