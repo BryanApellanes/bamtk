@@ -409,6 +409,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "bam.generators.typescript",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "bam.generators.typescript.tests", "submodules\bam.generators\bam.generators.typescript.tests\bam.generators.typescript.tests.csproj", "{B0A6D2F1-1672-4D15-8FF0-E1C4900D1143}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "bam.base.compilation", "submodules\bam.base\bam.base.compilation\bam.base.compilation.csproj", "{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -2291,6 +2293,18 @@ Global
 		{B0A6D2F1-1672-4D15-8FF0-E1C4900D1143}.Release|x64.Build.0 = Release|Any CPU
 		{B0A6D2F1-1672-4D15-8FF0-E1C4900D1143}.Release|x86.ActiveCfg = Release|Any CPU
 		{B0A6D2F1-1672-4D15-8FF0-E1C4900D1143}.Release|x86.Build.0 = Release|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Debug|x64.Build.0 = Debug|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Debug|x86.Build.0 = Debug|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Release|x64.ActiveCfg = Release|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Release|x64.Build.0 = Release|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Release|x86.ActiveCfg = Release|Any CPU
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -2492,6 +2506,7 @@ Global
 		{E856D4CF-4047-49C6-A262-1313E3FB4530} = {D1F91E7A-CCCB-47A9-B032-82C5D315D305}
 		{66CD95CB-8C43-4300-B79C-7818A6AF4733} = {C15E4046-2489-A1F5-DD4C-AA80DD06B35A}
 		{B0A6D2F1-1672-4D15-8FF0-E1C4900D1143} = {C15E4046-2489-A1F5-DD4C-AA80DD06B35A}
+		{E412C18C-AC9F-4B97-AFC0-B8D9417D2625} = {D1F91E7A-CCCB-47A9-B032-82C5D315D305}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {128B88FB-74C7-4070-AD2C-1D67B387BD42}
