@@ -158,10 +158,16 @@ jobs:
             if [ -z "$summary" ] || [ "$code" -ne 0 ] || ! grep -qE ': [1-9][0-9]* passed, 0 failed' <<< "$summary"; then
               echo "::error::$name: ${summary:-no Test Summary line}, exit $code"
               # Name each failing test (bamtk#239). bam.test ends a finished test's "Testing when ..." line with "passed" or
-              # "failed", and each failing assertion line with upper-case FAILED. Match only those two shapes: a passing
+              # "failed", and each failing assertion line with upper-case FAILED. Match only those shapes: a passing
               # test's because-line can end in lowercase "failed" too ("and authentication failed"). The logged
-              # UnitTestRunner::TestFailed events are asynchronous and lag the output, so they can't name the test.
-              grep -E 'Testing when .* failed *$| FAILED *$' "$log" | sed -E 's/^.*(Testing when)/\1/' | head -40 || true
+              # UnitTestRunner::TestFailed events are asynchronous and carry no name. A [UnitTest] that throws prints
+              # neither shape; bam.test#16 adds a "Failed: <Type>.<Method>: ..." summary line for it, matched here too.
+              named=$(grep -E 'Testing when .* failed *$| FAILED *$|^Failed: ' "$log" | sed -E 's/^.*(Testing when)/\1/' | head -40 || true)
+              if [ -n "$named" ]; then
+                echo "$named"
+              else
+                echo "::warning::$name: no failing test is named in the output; a [UnitTest] that throws prints no failure line until bam.test#16. See the unit-test-logs-$REPO artifact."
+              fi
               { [ -n "$summary" ] && [ "$code" -eq 0 ]; } || tail -60 "$log"
               status=1
             fi
@@ -178,11 +184,14 @@ jobs:
 
       - name: Keep the test logs when a suite fails
         # The per-suite logs live in runner.temp and vanish with the job; keep them a week so a failure can be read in
-        # full (bamtk#239). Only this repo's bam.test output is uploaded.
-        if: failure()
+        # full (bamtk#239). Only this repo's bam.test output is uploaded. The name carries the repo because nightly and
+        # the self-test call this workflow as a matrix in one run, and artifact names must be unique per run; REPO is
+        # validated by the first step. cancelled() covers a suite that hangs into the job timeout.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-test-logs
+          name: unit-test-logs-${{ env.REPO }}
+          overwrite: true
           path: ${{ runner.temp }}/*.log
           if-no-files-found: ignore
           retention-days: 7
