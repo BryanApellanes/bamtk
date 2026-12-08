@@ -161,12 +161,14 @@ jobs:
               # "failed", and each failing assertion line with upper-case FAILED. Match only those shapes: a passing
               # test's because-line can end in lowercase "failed" too ("and authentication failed"). The logged
               # UnitTestRunner::TestFailed events are asynchronous and carry no name. A [UnitTest] that throws prints
-              # neither shape; bam.test#16 adds a "Failed: <Type>.<Method>: ..." summary line for it, matched here too.
-              named=$(grep -E 'Testing when .* failed *$| FAILED *$|^Failed: ' "$log" | sed -E 's/^.*(Testing when)/\1/' | head -40 || true)
+              # neither shape; bam.test#16 adds a "Failed: <Type>.<Method>: ..." summary line for it, matched here too,
+              # whether it reaches the log bare or behind the logger's "[Time(...)]...~~" prefix (stripped like the header).
+              # The (^|~~) anchor keeps out look-alikes such as "LoginFailed: ".
+              named=$(grep -E 'Testing when .* failed *$| FAILED *$|(^|~~)Failed: ' "$log" | sed -E 's/^.*(Testing when)/\1/; s/^.*~~(Failed: )/\1/' | head -40 || true)
               if [ -n "$named" ]; then
                 echo "$named"
               else
-                echo "::warning::$name: no failing test is named in the output; a [UnitTest] that throws prints no failure line until bam.test#16. See the unit-test-logs-$REPO artifact."
+                echo "::warning::$name: no failing test is named in the output (a [UnitTest] that throws prints none until bam.test#16; a crash or an empty run prints none either). See the unit-test-logs artifact."
               fi
               { [ -n "$summary" ] && [ "$code" -eq 0 ]; } || tail -60 "$log"
               status=1
@@ -185,12 +187,13 @@ jobs:
       - name: Keep the test logs when a suite fails
         # The per-suite logs live in runner.temp and vanish with the job; keep them a week so a failure can be read in
         # full (bamtk#239). Only this repo's bam.test output is uploaded. The name carries the repo because nightly and
-        # the self-test call this workflow as a matrix in one run, and artifact names must be unique per run; REPO is
-        # validated by the first step. cancelled() covers a suite that hangs into the job timeout.
+        # the self-test call this workflow as a matrix in one run, and artifact names must be unique per run. The name
+        # reads inputs/event, not env.REPO, which a step could change through $GITHUB_ENV. overwrite only lets a re-run
+        # of the same leg replace its own logs. cancelled() covers a suite that hangs into the job timeout.
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-test-logs-${{ env.REPO }}
+          name: unit-test-logs-${{ inputs.repo || github.event.repository.name }}
           overwrite: true
           path: ${{ runner.temp }}/*.log
           if-no-files-found: ignore
