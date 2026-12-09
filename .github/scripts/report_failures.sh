@@ -21,11 +21,15 @@ show_tail=$3
 token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 quoted() {
   echo "::stop-commands::$token"
-  cat
+  awk 1   # like cat, but ends the last line, so the closer starts its own line even when the log lacks a final newline
   echo "::$token::"
 }
 
-named=$(grep -E '^Failed: |Testing when .* failed *$| FAILED *$' "$log" | sed -E 's/^.*(Testing when)/\1/' | head -40 || true)
+# The Failed: lines come first, one per failed test, so the 40-line cap can't drop them behind assertion lines.
+named=$({
+  grep -E '^Failed: ' "$log"
+  grep -E 'Testing when .* failed *$| FAILED *$' "$log" | sed -E 's/^.*(Testing when)/\1/'
+} | head -40 || true)
 if [ -n "$named" ]; then
   printf '%s\n' "$named" | quoted
 else

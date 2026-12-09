@@ -70,9 +70,57 @@ jobs:
             END { exit (bad || open) }
           ' "$out" || fail "log text was printed outside a stop-commands block"
           grep -qx '::warning::spoofed annotation from a test' "$out" || fail "the tail was not shown"
+          # Show the quoted output to the runner, so it really parses the block. The check-annotations job then
+          # confirms the fixture's ::warning:: line raised no annotation (bamtk#241).
+          cat "$out"
+          check_block() {
+            awk '
+              /^::stop-commands::/ { if (open) bad=1; t=$0; sub(/^::stop-commands::/,"",t); if (t !~ /^[0-9a-f]{32}$/) bad=1; open=1; next }
+              open && $0 == "::" t "::" { open=0; next }
+              !open && /^::/ { bad=1 }
+              END { exit (bad || open) }
+            ' "$1"
+          }
+          # More than 40 failing lines: the Failed: line still survives the cap.
+          { for i in $(seq 1 60); do echo "  because check $i should hold FAILED"; done
+            echo 'Failed: Bam.Tests.ManyShould.Fail: System.Exception: many'; } > "$log"
+          bash .github/scripts/report_failures.sh many "$log" 0 > "$out"
+          grep -qx 'Failed: Bam.Tests.ManyShould.Fail: System.Exception: many' "$out" || fail "the 40-line cap dropped the Failed: line"
+          # A log without a final newline: the closer still starts its own line.
+          printf 'Failed: A.B: System.Exception: x\n::warning::spoofed, no final newline' > "$log"
+          bash .github/scripts/report_failures.sh nonl "$log" 1 > "$out"
+          check_block "$out" || fail "a log without a final newline left the stop-commands block open"
+          cat "$out"
+          # Control: this annotation must appear, so the annotations check can see this job's annotations at all.
+          echo "::notice::report-failures self-test control annotation"
           # No names: a warning, and the tail only when asked.
           echo 'Test Summary: 0 passed, 0 failed, 0 skipped' > "$log"
           bash .github/scripts/report_failures.sh empty "$log" 0 > "$out"
           grep -q '^::warning::empty: no failing test is named' "$out" || fail "no warning for an unnamed failure"
           ! grep -q 'Test Summary' "$out" || fail "the tail was shown without being asked for"
           echo "report_failures.sh: all checks passed"
+
+  check-annotations:
+    # #241's acceptance check: the runner parsed report-failures' printed output and raised no annotation from the
+    # fixture's spoofed ::warning:: lines, while its own control ::notice:: did appear.
+    needs: report-failures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+    steps:
+      - name: Read report-failures' annotations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=report-failures&filter=latest" --jq '.check_runs[].id')
+          [ -n "$ids" ] || { echo "::error::no report-failures check run found for $SHA"; exit 1; }
+          msgs=""
+          for id in $ids; do
+            msgs+=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message')$'\n'
+          done
+          grep -q 'report-failures self-test control annotation' <<< "$msgs" || { echo "::error::the control annotation is missing, so this check can't see the job's annotations"; exit 1; }
+          if grep -q 'spoofed' <<< "$msgs"; then echo "::error::a fixture line was run as a workflow command"; exit 1; fi
+          echo "report-failures raised only its control annotation"
