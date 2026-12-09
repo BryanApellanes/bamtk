@@ -55,7 +55,7 @@ on:
         type: string
         default: bamtk
       scripts-ref:
-        description: bamtk commit or branch to take sibling_layout.py from.
+        description: bamtk commit or branch to take the CI scripts (sibling_layout.py, report_failures.sh) from.
         type: string
         default: bamtk
       allow-no-tests:
@@ -157,20 +157,12 @@ jobs:
             echo "$name: ${summary:-no Test Summary line} (exit $code)"
             if [ -z "$summary" ] || [ "$code" -ne 0 ] || ! grep -qE ': [1-9][0-9]* passed, 0 failed' <<< "$summary"; then
               echo "::error::$name: ${summary:-no Test Summary line}, exit $code"
-              # Name each failing test (bamtk#239). bam.test ends a finished test's "Testing when ..." line with "passed" or
-              # "failed", and each failing assertion line with upper-case FAILED. Match only those shapes: a passing
-              # test's because-line can end in lowercase "failed" too ("and authentication failed"). The logged
-              # UnitTestRunner::TestFailed events are asynchronous and carry no name. A [UnitTest] that throws prints
-              # neither shape; bam.test#16 adds a "Failed: <Type>.<Method>: ..." summary line for it, matched here too,
-              # whether it reaches the log bare or behind the logger's "[Time(...)]...~~" prefix (stripped like the header).
-              # The (^|~~) anchor keeps out look-alikes such as "LoginFailed: ".
-              named=$(grep -E 'Testing when .* failed *$| FAILED *$|(^|~~)Failed: ' "$log" | sed -E 's/^.*(Testing when)/\1/; s/^.*~~(Failed: )/\1/' | head -40 || true)
-              if [ -n "$named" ]; then
-                echo "$named"
-              else
-                echo "::warning::$name: no failing test is named in the output (a [UnitTest] that throws prints none until bam.test#16; a crash or an empty run prints none either). See the unit-test-logs artifact."
-              fi
-              { [ -n "$summary" ] && [ "$code" -eq 0 ]; } || tail -60 "$log"
+              # Name each failing test (bamtk#239) and, when the run crashed or exited non-zero, show the log's tail.
+              # The script prints log text inside a ::stop-commands:: block so test output can't issue workflow
+              # commands (bamtk#241).
+              show_tail=0
+              { [ -n "$summary" ] && [ "$code" -eq 0 ]; } || show_tail=1
+              bash .bamtk-ci/.github/scripts/report_failures.sh "$name" "$log" "$show_tail"
               status=1
             fi
           done

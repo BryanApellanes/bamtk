@@ -10,6 +10,7 @@ on:
       - .github/workflows/framework-test.yml
       - .github/workflows/framework-test-selftest.yml
       - .github/scripts/sibling_layout.py
+      - .github/scripts/report_failures.sh
   workflow_dispatch:
 
 permissions:
@@ -25,3 +26,53 @@ jobs:
     with:
       repo: ${{ matrix.repo }}
       scripts-ref: ${{ github.sha }}
+
+  report-failures:
+    # Pins report_failures.sh against a fixture log (bamtk#239, bamtk#241): it names bam.test's "Failed: " lines and
+    # the older shapes, skips look-alikes, and prints log text only inside a stop-commands block, so the fixture's
+    # "::warning::" and "::add-mask::" lines are shown as text and raise no annotation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Report on a fixture log
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/fixture.log"
+          {
+            echo 'Testing when the cache is cold it should miss passed '
+            echo 'Testing when the token is bad it should reject failed '
+            echo '  because the signature should verify FAILED'
+            echo '  because and authentication failed'
+            echo 'LoginFailed: not a test'
+            echo '::warning::spoofed annotation from a test'
+            echo '::add-mask::hidden'
+            echo 'Test Summary: 1 passed, 2 failed, 0 skipped'
+            echo 'Failed: Bam.Tests.TokenShould.Reject: System.InvalidOperationException: bad token'
+          } > "$log"
+          out="$RUNNER_TEMP/out.txt"
+          bash .github/scripts/report_failures.sh fixture "$log" 1 > "$out"
+          fail() { echo "::error::report_failures.sh: $1"; exit 1; }
+          grep -qx 'Failed: Bam.Tests.TokenShould.Reject: System.InvalidOperationException: bad token' "$out" || fail "the Failed: line is not named"
+          grep -qx 'Testing when the token is bad it should reject failed ' "$out" || fail "the failed header is not named"
+          grep -qx '  because the signature should verify FAILED' "$out" || fail "the FAILED assertion is not named"
+          # The names block holds exactly the three failure lines.
+          names=$(awk 'NR==1{t=$0; sub(/^::stop-commands::/,"",t); next} $0=="::"t"::"{exit} {print}' "$out")
+          [ "$(printf '%s\n' "$names" | wc -l)" -eq 3 ] || fail "expected 3 named lines, got: $names"
+          # Every line that starts with :: is either a stop-commands opener or its matching closer.
+          awk '
+            /^::stop-commands::/ { if (open) bad=1; t=$0; sub(/^::stop-commands::/,"",t); if (t !~ /^[0-9a-f]{32}$/) bad=1; open=1; next }
+            open && $0 == "::" t "::" { open=0; next }
+            !open && /^::/ { bad=1 }
+            END { exit (bad || open) }
+          ' "$out" || fail "log text was printed outside a stop-commands block"
+          grep -qx '::warning::spoofed annotation from a test' "$out" || fail "the tail was not shown"
+          # No names: a warning, and the tail only when asked.
+          echo 'Test Summary: 0 passed, 0 failed, 0 skipped' > "$log"
+          bash .github/scripts/report_failures.sh empty "$log" 0 > "$out"
+          grep -q '^::warning::empty: no failing test is named' "$out" || fail "no warning for an unnamed failure"
+          ! grep -q 'Test Summary' "$out" || fail "the tail was shown without being asked for"
+          echo "report_failures.sh: all checks passed"
