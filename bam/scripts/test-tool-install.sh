@@ -39,8 +39,14 @@ fail() {
     exit 1
 }
 
+echo "== build"
+# bam.csproj sets GeneratePackageOnBuild, and with that set `dotnet pack` doesn't build: it packs whatever is already
+# in obj/ and the submodules' output. Build first so the package holds this checkout's code, and a clean checkout
+# (a CI runner) has something to pack.
+dotnet build "$(native "$PROJECT")" -c Release --nologo -v quiet
+
 echo "== pack"
-dotnet pack "$(native "$PROJECT")" -c Release -o "$(native "$FEED")" --nologo -v quiet
+dotnet pack "$(native "$PROJECT")" -c Release --no-build -o "$(native "$FEED")" --nologo -v quiet
 PACKAGE="$(ls "$FEED" | grep -E '^bam-toolkit\.[0-9].*\.nupkg$' | head -1 || true)"
 [ -n "$PACKAGE" ] || fail "no bam-toolkit package in $FEED: $(ls "$FEED")"
 VERSION="${PACKAGE#bam-toolkit.}"
