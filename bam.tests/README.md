@@ -6,13 +6,15 @@ Unit tests for the `bam` CLI project, verifying the command context and service 
 
 The `bam.tests` project is a .NET 10 console application that uses the Bam framework's custom test runner (`bam.test`) rather than xUnit or NUnit. Tests are defined as methods with the `[UnitTest]` attribute inside classes decorated with `[UnitTestMenu]`, and they use the `When.A<T>()` fluent assertion API. The test runner is invoked via `BamConsoleContext.StaticMain`, which presents a menu-driven interface for selecting and executing tests.
 
-The project currently contains a single test class, `BamCommandContextShould`, which validates that the `ServiceRegistry` correctly resolves and replaces `IBrokeredCommandContextResolver` implementations. The tests cover three registration strategies: generic type registration, factory delegate registration, and parameterized factory delegate registration. A `TestCommandContextResolver` stub is used as a replacement resolver during testing.
+`BamCommandContextShould` validates that the `ServiceRegistry` correctly resolves and replaces `IBrokeredCommandContextResolver` implementations. The tests cover three registration strategies: generic type registration, factory delegate registration, and parameterized factory delegate registration. A `TestCommandContextResolver` stub is used as a replacement resolver during testing.
 
 ## Key Classes
 
 | Class | Description |
 |-------|-------------|
 | `Program` | Entry point. Calls `BamConsoleContext.StaticMain(args)` to launch the menu-driven test runner. |
+| `CommandHelpShould` | The `bam --help` listing: every menu and tool, each way of asking for one menu, what's left to the broker, and unknown commands. |
+| `MenuCommandDispatchShould` | Brokers a menu command end to end against the `DispatchFixtureMenu` fixture, and reports an unresolved context. |
 | `BamCommandContextShould` | Unit test class containing three tests that verify `ServiceRegistry` can swap `IBrokeredCommandContextResolver` implementations using different registration strategies (generic type, factory, parameterized factory). |
 | `TestCommandContextResolver` | A test double for `CommandContextResolver`. Accepts an `IBamContext` in its constructor; `LoadContexts()` throws `NotImplementedException` (intentionally -- it is only used to verify type resolution, not command loading). |
 
@@ -72,4 +74,4 @@ public class MyComponentShould : UnitTestMenuContainer
 ## Known Gaps / Not Yet Implemented
 
 - **`TestCommandContextResolver.LoadContexts()`** -- Throws `NotImplementedException` intentionally. This is a test stub; `LoadContexts` is not called in any current test scenario.
-- **Limited test coverage** -- Only `BamCommandContextShould` exists. There are no tests for `CompositeCommandBroker`, `CompositeCommandRunner`, `ConsoleCommands`, or `ToolsProcessCommandContextResolver`.
+- **Limited test coverage** -- There are no tests for `CompositeCommandRunner` or `ToolsProcessCommandContextResolver`.

@@ -16,7 +16,7 @@ namespace Bam
     /// <c>bam generate ServiceClient --config &lt;path.yaml&gt;</c> (the command token is the method name /
     /// <c>sc</c> acronym; the framework derives dispatch keys from those).
     /// </remarks>
-    [ConsoleMenu("generate")]
+    [ConsoleMenu("generate", Description = "Generate service clients and decorators")]
     public class GenerateMenuContainer : ConsoleMenuContainer
     {
         /// <summary>Initializes the container with the CLI <see cref="ServiceRegistry"/>.</summary>

@@ -4,6 +4,7 @@ using Bam.DependencyInjection;
 using Bam.Services;
 using Bam.Shell;
 using Bam.Test;
+using Bam.Tests.TestClasses;
 
 namespace Bam.Tests.Unit
 {
@@ -26,7 +27,7 @@ namespace Bam.Tests.Unit
                 CreateCliBroker(),
                 (broker) =>
                 {
-                    IBrokeredCommandResult result = broker.BrokerCommand(new string[] { "code", "another" });
+                    IBrokeredCommandResult result = broker.BrokerCommand(new string[] { "fixture", "another" });
                     return new DispatchOutcome(
                         result.Success,
                         result.RunResult != null,
@@ -76,7 +77,9 @@ namespace Bam.Tests.Unit
         /// </summary>
         private static ICommandBroker CreateCliBroker()
         {
-            MenuSpecs.LoadList = MenuSpecs.Scan(typeof(ConsoleCommands).Assembly);
+            MenuSpecs.LoadList = new MenuSpecs[] { new MenuSpecs(typeof(DispatchFixtureMenu), typeof(ConsoleCommandAttribute)) }
+                .Concat(MenuSpecs.Scan(typeof(GenerateMenuContainer).Assembly))
+                .ToList();
 
             ServiceRegistry serviceRegistry = new ServiceRegistry();
             serviceRegistry.CombineWith(BamConsoleContext.Current.ServiceRegistry);
