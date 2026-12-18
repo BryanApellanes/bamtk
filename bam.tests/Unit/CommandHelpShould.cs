@@ -133,6 +133,24 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void MarkAToolHiddenByAMenuOfTheSameName()
+        {
+            When.A<CommandHelp>("marks a toolkit tool that a menu of the same name hides",
+                CreateHelp("fixture", "db"),
+                (help) => new HiddenOutcome(help.ToolNames.ToList(), help.HiddenToolNames.ToList(), help.Render(), help.Answer(new string[] { "fixture" })))
+            .TheTest
+            .ShouldPass<HiddenOutcome>((because, outcome) =>
+            {
+                because.ItsTrue("the hidden tool isn't listed as runnable", !outcome.Runnable.Contains("fixture") && outcome.Runnable.Contains("db"));
+                because.ItsTrue("the hidden tool is recorded", outcome.Hidden.Count == 1 && outcome.Hidden[0] == "fixture");
+                because.ItsTrue("the listing says why it won't run", outcome.Text.Contains("fixture (not run: the 'fixture' command has the same name)"));
+                because.ItsTrue("bam fixture still lists the menu", outcome.MenuAnswer?.ExitCode == 0 && (outcome.MenuAnswer?.Text.Contains("Usage: bam fixture") ?? false));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void SayNoneWhenThereIsNothingToList()
         {
             When.A<CommandHelp>("says none when there are no menus or tools",
@@ -156,6 +174,8 @@ namespace Bam.Tests.Unit
             List<IMenu> menus = specs.SelectMany(spec => spec.CreateMenus(menuProvider)).ToList();
             return new CommandHelp(menus, toolNames);
         }
+
+        private sealed record HiddenOutcome(List<string> Runnable, List<string> Hidden, string Text, HelpAnswer? MenuAnswer);
 
         private sealed record ListingOutcome(HelpAnswer? NoArguments, HelpAnswer? HelpFlag, HelpAnswer?[] Doubled);
 
