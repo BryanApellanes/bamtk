@@ -1,7 +1,9 @@
-﻿using Bam.Command;
+﻿using System.Reflection;
+using Bam.Command;
 using Bam.Console;
 using Bam.DependencyInjection;
 using Bam.Services;
+using Bam.Shell;
 
 namespace Bam
 {
@@ -11,6 +13,14 @@ namespace Bam
         static void Main(string[] args)
         {
             Configure();
+            HelpAnswer? help = CreateHelp().Answer(args);
+            if (help != null)
+            {
+                System.Console.Write(help.Text);
+                BamConsoleContext.Exit(help.ExitCode);
+                return;
+            }
+
             BamCommandContext.Main(args);
         }
 
@@ -26,6 +36,21 @@ namespace Bam
                 .For<ICommandBroker>().Use<CompositeCommandBroker>();
 
             BamCommandContext.Current.ServiceRegistry.CombineWith(serviceRegistry);
+        }
+
+        /// <summary>
+        /// Builds the help listing from the same sources the broker uses: the menus in this assembly (plus any in
+        /// <see cref="MenuSpecs.LoadList"/>) and the tools in the toolkit directory. The menus are created separately
+        /// so the broker's own menu manager isn't loaded twice.
+        /// </summary>
+        static CommandHelp CreateHelp()
+        {
+            ServiceRegistry registry = BamCommandContext.Current.ServiceRegistry;
+            IMenuProvider menuProvider = registry.Get<IMenuProvider>();
+            IEnumerable<MenuSpecs> specs = MenuSpecs.LoadList.Concat(MenuSpecs.Scan(Assembly.GetExecutingAssembly()));
+            List<IMenu> menus = specs.SelectMany(spec => spec.CreateMenus(menuProvider)).ToList();
+            ProcessCommandContextResolver tools = new ProcessCommandContextResolver(registry.Get<ProcessCommandRunner>());
+            return new CommandHelp(menus, tools.LoadContexts().Keys);
         }
     }
 }

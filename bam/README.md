@@ -8,7 +8,28 @@ The `bam` project is a .NET 10 console application that serves as the primary co
 
 The application uses a composite command resolution strategy: it merges menu commands (defined via `[ConsoleCommand]` attributes) with process commands (executables discovered on disk, including a `.bam/tools` directory). This allows users to extend the CLI by dropping executables into the tools folder without modifying source code.
 
-The project is packaged as a NuGet tool (`bam` package, version 2.0.0) and publishes into `~/.bam/build/pack/`.
+The project packs as the .NET tool `bam-toolkit`, whose command is `bam`.
+
+## Install
+
+Once the package is published to nuget.org (bamtk#272):
+
+```
+dotnet tool install --global bam-toolkit
+```
+
+Until then, pack and install it from source:
+
+```
+dotnet pack bam/bam.csproj -c Release -o ./feed
+dotnet tool install --global bam-toolkit --add-source ./feed
+```
+
+`bash bam/scripts/test-tool-install.sh` packs the tool, installs it into an empty tool path and runs one command from each group.
+
+## Help
+
+`bam`, `bam --help` and `bam help` list every command with its subcommands, then the external tools found in the toolkit directory. `bam <command>`, `bam <command> --help` and `bam help <command>` list one command's subcommands. An unknown command prints the listing and exits 1. `CommandHelp` builds the listing from the same menus the broker loads.
 
 ## Key Classes
 
@@ -18,7 +39,7 @@ The project is packaged as a NuGet tool (`bam` package, version 2.0.0) and publi
 | `CompositeCommandBroker` | A `CommandBroker` that resolves commands from multiple sources (menus and processes) via `CompositeCommandContextResolver`. |
 | `CompositeCommandContextResolver` | Aggregates `MenuCommandContextResolver` and `ProcessCommandContextResolver` to load command contexts from both interactive menus and external executables. |
 | `CompositeCommandRunner` | Intended to run brokered commands from composite sources. **Not yet implemented.** |
-| `ConsoleCommands` | A sample `ConsoleMenuContainer` registered under the `"code"` menu, demonstrating `[ConsoleCommand]` usage with string parameters and a default command. |
+| `CommandHelp` / `HelpAnswer` | Answer `bam`, `bam --help`, `bam <command>` and `bam <command> --help` with the commands bam can run; every other invocation goes to the broker. |
 | `ToolsProcessCommandContextResolver` | Extends `ProcessCommandContextResolver` to search `.bam/tools` alongside default directories for executable commands. |
 | `GenerateMenuContainer` | The `generate` menu: `service-client` and `decorator` commands, each with an `-init` companion that writes a starter config. |
 | `GenerateServiceClientCommand` / `GenerateDecoratorCommand` | The console-independent actions behind the `generate` commands. Each validates its config, loads the target assembly and drives the matching `bam.generators` generator. |
@@ -89,4 +110,4 @@ registry
 ## Known Gaps / Not Yet Implemented
 
 - **`CompositeCommandRunner.Run`** -- The `Run` method throws `NotImplementedException`. It is declared but has no functional implementation, meaning composite command execution through this runner is not yet operational.
-- **`ConsoleCommands`** -- Contains only demonstration/test commands (`testWithStringParameters`, `SomeRandomName`, `another`, `DEFAULT`). No production commands are defined in this menu container.
+- The `code` demo menu was removed in bamtk#179 so the public tool lists only real commands. The dispatch tests use a fixture menu in `bam.tests` instead.
