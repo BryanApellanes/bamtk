@@ -18,10 +18,11 @@ Once the package is published to nuget.org (bamtk#272):
 dotnet tool install --global bam-toolkit
 ```
 
-Until then, pack it and install it from that local feed only (`--source` replaces every other package source, so nothing can come from nuget.org):
+Until then, build and pack it, and install it from that local feed only (`--source` replaces every other package source, so nothing can come from nuget.org):
 
 ```
-dotnet pack bam/bam.csproj -c Release -o ./feed
+dotnet build bam/bam.csproj -c Release
+dotnet pack bam/bam.csproj -c Release --no-build -o ./feed
 dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 ```
 
