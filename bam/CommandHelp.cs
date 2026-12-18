@@ -28,18 +28,28 @@ namespace Bam
                 .Select(group => group.First())
                 .OrderBy(menu => menu.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            this.ToolNames = toolNames
+            List<string> tools = toolNames
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
+            // The broker resolves menus first, so a tool with a menu's name can't run (bamtk#300).
+            this.HiddenToolNames = tools.Where(name => FindMenu(name) != null).ToList();
+            this.ToolNames = tools.Where(name => FindMenu(name) == null).ToList();
         }
 
         /// <summary>Gets the menus, one per name, in name order.</summary>
         public IReadOnlyList<IMenu> Menus { get; }
 
-        /// <summary>Gets the external tool names, in name order.</summary>
+        /// <summary>Gets the names of the external tools bam can run, in name order.</summary>
         public IReadOnlyList<string> ToolNames { get; }
+
+        /// <summary>
+        /// Gets the names of external tools that a menu of the same name hides, in name order. bam runs the menu, never
+        /// the tool.
+        /// </summary>
+        public IReadOnlyList<string> HiddenToolNames { get; }
 
         /// <summary>
         /// Gets whether an argument asks for help: <c>--help</c>, <c>-h</c>, <c>-?</c>, <c>/?</c> or <c>help</c>, in any case.
@@ -134,13 +144,18 @@ namespace Bam
                 AppendMenu(text, menu);
             }
 
-            if (ToolNames.Count > 0)
+            if (ToolNames.Count > 0 || HiddenToolNames.Count > 0)
             {
                 text.AppendLine();
                 text.AppendLine("Tools:");
                 foreach (string toolName in ToolNames)
                 {
                     text.AppendLine("  " + toolName);
+                }
+
+                foreach (string toolName in HiddenToolNames)
+                {
+                    text.AppendLine(string.Format("  {0} (not run: the '{0}' command has the same name)", toolName));
                 }
             }
 
