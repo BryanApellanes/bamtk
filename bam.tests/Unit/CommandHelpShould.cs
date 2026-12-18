@@ -17,12 +17,19 @@ namespace Bam.Tests.Unit
         public void ListEveryMenuCommandAndTool()
         {
             When.A<CommandHelp>("lists every menu, its commands with descriptions, and the tools",
-                CreateHelp("bamdb", "bamtest"),
+                CreateHelp("db", "test"),
                 (help) =>
                 {
                     HelpAnswer? none = help.Answer(new string[] { });
                     HelpAnswer? flag = help.Answer(new string[] { "--help" });
-                    return new ListingOutcome(none, flag);
+                    HelpAnswer?[] doubled = new HelpAnswer?[]
+                    {
+                        help.Answer(new string[] { "--help", "--help" }),
+                        help.Answer(new string[] { "help", "help" }),
+                        help.Answer(new string[] { "help", "--help" }),
+                        help.Answer(new string[] { "-h", "help" })
+                    };
+                    return new ListingOutcome(none, flag, doubled);
                 })
             .TheTest
             .ShouldPass<ListingOutcome>((because, outcome) =>
@@ -37,7 +44,8 @@ namespace Bam.Tests.Unit
                 because.ItsTrue("a command is listed with its description", text.Contains("another") && text.Contains("Prints a line"));
                 because.ItsTrue("a command with no description is listed", text.Contains("zeta"));
                 because.ItsTrue("every generate command is listed", text.Contains("service-client-init") && text.Contains("decorator-init"));
-                because.ItsTrue("the tools are listed", text.Contains("Tools:") && text.Contains("bamdb") && text.Contains("bamtest"));
+                because.ItsTrue("the tools are listed", text.Contains("Tools:") && text.Contains("  db") && text.Contains("  test"));
+                because.ItsTrue("a help flag after a help flag gives the full listing, exit 0", outcome.Doubled.All(answer => answer?.ExitCode == 0 && answer.Text == text));
                 because.ItsTrue("commands are in name order", text.IndexOf("another", StringComparison.Ordinal) < text.IndexOf("zeta", StringComparison.Ordinal));
             })
             .SoBeHappy()
@@ -75,22 +83,24 @@ namespace Bam.Tests.Unit
         [UnitTest(RunSynchronously = true)]
         public void LeaveCommandsAndToolsToTheBroker()
         {
-            When.A<CommandHelp>("leaves real commands and tools to the broker",
-                CreateHelp("bamdb"),
+            When.A<CommandHelp>("leaves real commands and tools to the broker, and answers a subcommand's --help",
+                CreateHelp("db"),
                 (help) => new BrokerOutcome(
                     help.Answer(new string[] { "fixture", "another" }),
                     help.Answer(new string[] { "fixture", "another", "--help" }),
-                    help.Answer(new string[] { "bamdb" }),
-                    help.Answer(new string[] { "bamdb", "--help" }),
-                    help.Answer(new string[] { "help", "bamdb" })))
+                    help.Answer(new string[] { "db" }),
+                    help.Answer(new string[] { "db", "--help" }),
+                    help.Answer(new string[] { "help", "db" }),
+                    help.Answer(new string[] { "fixture", "another", "help" })))
             .TheTest
             .ShouldPass<BrokerOutcome>((because, outcome) =>
             {
                 because.ItsTrue("a menu command is left to the broker", outcome.Command == null);
-                because.ItsTrue("a command's own --help is left to the broker", outcome.CommandHelpFlag == null);
+                because.ItsTrue("a subcommand's --help lists its menu, since the broker has no help", outcome.CommandHelpFlag?.ExitCode == 0 && (outcome.CommandHelpFlag?.Text.Contains("Usage: bam fixture") ?? false));
+                because.ItsTrue("a bare 'help' after a subcommand is left to the broker, since it could be a value", outcome.HelpWordAsValue == null);
                 because.ItsTrue("a tool with no arguments is left to the broker", outcome.Tool == null);
                 because.ItsTrue("a tool's --help is left to the tool", outcome.ToolHelpFlag == null);
-                because.ItsTrue("help <tool> points at the tool's own help", outcome.HelpForTool?.ExitCode == 0 && (outcome.HelpForTool?.Text.Contains("bam bamdb --help") ?? false));
+                because.ItsTrue("help <tool> points at the tool's own help", outcome.HelpForTool?.ExitCode == 0 && (outcome.HelpForTool?.Text.Contains("bam db --help") ?? false));
             })
             .SoBeHappy()
             .UnlessItFailed();
@@ -147,11 +157,11 @@ namespace Bam.Tests.Unit
             return new CommandHelp(menus, toolNames);
         }
 
-        private sealed record ListingOutcome(HelpAnswer? NoArguments, HelpAnswer? HelpFlag);
+        private sealed record ListingOutcome(HelpAnswer? NoArguments, HelpAnswer? HelpFlag, HelpAnswer?[] Doubled);
 
         private sealed record MenuOutcome(HelpAnswer? Bare, HelpAnswer? HelpFlag, HelpAnswer? ShortFlag, HelpAnswer? HelpFirst, HelpAnswer? ByTypeName);
 
-        private sealed record BrokerOutcome(HelpAnswer? Command, HelpAnswer? CommandHelpFlag, HelpAnswer? Tool, HelpAnswer? ToolHelpFlag, HelpAnswer? HelpForTool);
+        private sealed record BrokerOutcome(HelpAnswer? Command, HelpAnswer? CommandHelpFlag, HelpAnswer? Tool, HelpAnswer? ToolHelpFlag, HelpAnswer? HelpForTool, HelpAnswer? HelpWordAsValue);
 
         private sealed record UnknownOutcome(HelpAnswer? Bare, HelpAnswer? HelpFlag, HelpAnswer? HelpFirst, HelpAnswer? WrongCase, HelpAnswer? NullArguments);
     }

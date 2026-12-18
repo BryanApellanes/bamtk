@@ -18,18 +18,18 @@ Once the package is published to nuget.org (bamtk#272):
 dotnet tool install --global bam-toolkit
 ```
 
-Until then, pack and install it from source:
+Until then, pack it and install it from that local feed only (`--source` replaces every other package source, so nothing can come from nuget.org):
 
 ```
 dotnet pack bam/bam.csproj -c Release -o ./feed
-dotnet tool install --global bam-toolkit --add-source ./feed
+dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 ```
 
 `bash bam/scripts/test-tool-install.sh` packs the tool, installs it into an empty tool path and runs one command from each group.
 
 ## Help
 
-`bam`, `bam --help` and `bam help` list every command with its subcommands, then the external tools found in the toolkit directory. `bam <command>`, `bam <command> --help` and `bam help <command>` list one command's subcommands. An unknown command prints the listing and exits 1. `CommandHelp` builds the listing from the same menus the broker loads.
+`bam`, `bam --help` and `bam help` list every command with its subcommands, then the external tools found in the toolkit directory. `bam <command>`, `bam <command> --help`, `bam help <command>` and `bam <command> <subcommand> --help` list one command's subcommands. An unknown command prints the listing and exits 1. `CommandHelp` builds the listing from the same menus the broker loads.
 
 ## Key Classes
 

@@ -8,7 +8,8 @@ namespace Bam
     /// <summary>
     /// Lists what <c>bam</c> can run: each menu (for example <c>generate</c>) with its commands, and the external tools
     /// found in the toolkit directory. Answers <c>bam</c>, <c>bam --help</c>, <c>bam help &lt;command&gt;</c>,
-    /// <c>bam &lt;command&gt;</c> and <c>bam &lt;command&gt; --help</c>; every other invocation is left to the command broker.
+    /// <c>bam &lt;command&gt;</c>, <c>bam &lt;command&gt; --help</c> and <c>bam &lt;command&gt; &lt;subcommand&gt; --help</c>; every other
+    /// invocation is left to the command broker.
     /// </summary>
     public sealed class CommandHelp
     {
@@ -51,6 +52,17 @@ namespace Bam
         }
 
         /// <summary>
+        /// Gets whether an argument is a help option (<c>--help</c>, <c>-h</c>, <c>-?</c> or <c>/?</c>); unlike
+        /// <see cref="IsHelpFlag"/>, the bare word <c>help</c> doesn't count.
+        /// </summary>
+        /// <param name="argument">The argument.</param>
+        /// <returns>True for a help option.</returns>
+        public static bool IsHelpOption(string? argument)
+        {
+            return IsHelpFlag(argument) && !string.Equals(argument, "help", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Answers the arguments if they ask for help or name no command, else returns null so the broker runs them.
         /// </summary>
         /// <param name="arguments">The command-line arguments.</param>
@@ -65,20 +77,33 @@ namespace Bam
 
             if (IsHelpFlag(args[0]))
             {
-                if (args.Length > 1)
+                if (args.Length > 1 && !IsHelpFlag(args[1]))
                 {
                     return AnswerFor(args[1]);
                 }
                 return new HelpAnswer(Render(), 0);
             }
 
+            IMenu? menu = FindMenu(args[0]);
+            if (menu != null)
+            {
+                // The broker has no help of its own, so "bam <menu> <subcommand> --help" lists the menu too. Only the
+                // option forms count after the subcommand: a bare "help" there could be a value.
+                if (args.Length == 1 || IsHelpFlag(args[1]) || args.Skip(2).Any(IsHelpOption))
+                {
+                    return new HelpAnswer(Render(menu), 0);
+                }
+                return null;
+            }
+
+            if (IsTool(args[0]))
+            {
+                // A tool prints its own help and runs with no arguments.
+                return null;
+            }
+
             if (args.Length == 1 || IsHelpFlag(args[1]))
             {
-                if (FindMenu(args[0]) == null && IsTool(args[0]))
-                {
-                    // A tool prints its own help and runs with no arguments.
-                    return null;
-                }
                 return AnswerFor(args[0]);
             }
 

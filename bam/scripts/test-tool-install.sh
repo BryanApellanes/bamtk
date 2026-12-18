@@ -2,6 +2,9 @@
 # Packs the bam-toolkit .NET tool, installs it into an empty tool path, and runs one command from each capability
 # group (bamtk#179). Fails when any step fails or an output is missing.
 #
+# The feed, the tool path and the files commands write are in a scratch directory. The build itself goes to the
+# usual ~/.bam/build output, as every bamtk build does.
+#
 # Usage: bash bam/scripts/test-tool-install.sh [--keep]
 #   --keep  leave the scratch directory in place and print its path.
 set -euo pipefail

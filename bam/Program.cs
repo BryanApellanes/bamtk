@@ -16,7 +16,14 @@ namespace Bam
             HelpAnswer? help = CreateHelp().Answer(args);
             if (help != null)
             {
-                System.Console.Write(help.Text);
+                if (help.ExitCode == 0)
+                {
+                    System.Console.Write(help.Text);
+                }
+                else
+                {
+                    System.Console.Error.Write(help.Text);
+                }
                 BamConsoleContext.Exit(help.ExitCode);
                 return;
             }
