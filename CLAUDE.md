@@ -63,7 +63,8 @@ dotnet run --project bam/bam.csproj -- <command> [arguments]
 dotnet build submodules/bam.base/bam.base/bam.base.csproj
 ```
 
-- **Build output** is redirected out of the tree to `~/.bam/build/{Configuration}/{project}/` (see the `OutputPath` in each csproj), and NuGet packs to `~/.bam/build/pack/`. The `bam` tool publishes to `~/.bam/build/pack/`.
+- **Build output** goes to each project's own `bin/` and `obj/`, inside the checkout. Nothing writes to a folder shared across checkouts: the old `~/.bam/build` let one worktree's build overwrite another's DLLs (bamtk#330). `scripts/check-build-output.sh` fails if a project file sends output outside the checkout, and `run-tests.sh` runs it first.
+- **Tools on PATH** (`bamdb`, `bamtest`): run `bash scripts/install-tools.sh` to publish them into `~/.bam/tools/<tool>/`, and put those folders on PATH. A PATH entry under `~/.bam/build` no longer updates.
 
 ## Testing
 
@@ -168,5 +169,5 @@ Handlebars templates live under `bam.generators/` (e.g. `Class.hbs`, `Dto.hbs`, 
 
 - **`submodules/legacy/`** holds legacy code — avoid modifying unless explicitly asked.
 - **Custom stack everywhere:** reach for `ServiceRegistry`, `bamtest`, and the built-in data/server libraries before introducing an external dependency; matching the existing pattern is the priority.
-- **Build artifacts live under `~/.bam/`**, not `bin/`/`obj/` in-tree — check there when a build "produced nothing."
+- **Build artifacts live in each project's `bin/`/`obj/`.** Test runs and coverage still go under `~/.bam/test/runs/`, and installed tools under `~/.bam/tools/`.
 - When making design decisions or bug fixes, reference the entire codebase (all 44 submodules) and the relevant entry-point READMEs for context.

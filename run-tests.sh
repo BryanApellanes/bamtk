@@ -3,7 +3,6 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BAMTEST_PROJECT="$SCRIPT_DIR/submodules/bamtest/bamtest/bamtest.csproj"
-BAMTEST_BIN="$HOME/.bam/build/Release/bamtest/net10.0/bamtest"
 SOLUTION="$SCRIPT_DIR/bamtk.sln"
 
 # Test run output rooted at ~/.bam/test/runs/{git-sha}
@@ -54,6 +53,9 @@ to_native() {
 rm -rf "$RUN_DIR"
 mkdir -p "$ASSEMBLY_DIR"
 
+# Every project must build inside this checkout; a shared output folder lets other checkouts' builds leak in (bamtk#330).
+bash "$SCRIPT_DIR/scripts/check-build-output.sh"
+
 # Build bamtest
 echo "Building bamtest..."
 dotnet build "$(to_native "$BAMTEST_PROJECT")" -c Release -v quiet
@@ -81,7 +83,11 @@ while IFS= read -r TEST_PROJECT; do
         --output "$(to_native "$ASSEMBLY_DIR/$PROJECT_NAME")" -v quiet
 done <<< "$TEST_PROJECTS"
 
-# Determine the bamtest executable
+# Determine the bamtest executable: the build output of this checkout's bamtest, wherever its csproj puts it.
+# It used to be read from the shared ~/.bam/build, which any other checkout's build could overwrite (bamtk#330).
+BAMTEST_DIR="$(dotnet msbuild "$(to_native "$BAMTEST_PROJECT")" -p:Configuration=Release -getProperty:TargetDir | tr -d '\r')"
+if command -v cygpath >/dev/null 2>&1; then BAMTEST_DIR="$(cygpath -u "$BAMTEST_DIR")"; fi
+BAMTEST_BIN="${BAMTEST_DIR%/}/bamtest"
 if [ -f "${BAMTEST_BIN}.exe" ]; then
     BAMTEST="${BAMTEST_BIN}.exe"
 elif [ -f "$BAMTEST_BIN" ]; then
