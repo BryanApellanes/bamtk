@@ -9,13 +9,20 @@
 # A checkout with uncommitted changes is refused, because the installed tool would match no commit. Pass --dirty to
 # install anyway; INSTALLED_FROM then says so.
 #
-# Usage: bash scripts/install-tools.sh [--dirty] [tool ...]     (default: bamdb bamtest)
+# Usage: bash scripts/install-tools.sh [--dirty] [tool ...]   (options anywhere)     (default: bamdb bamtest)
 #        BAM_TOOLS_HOME overrides ~/.bam/tools.
 # Then put ~/.bam/tools/bamdb and ~/.bam/tools/bamtest on PATH, in place of the ~/.bam/build/.../net10.0 entries.
 set -euo pipefail
 
 ALLOW_DIRTY=0
-if [ "${1:-}" = "--dirty" ]; then ALLOW_DIRTY=1; shift; fi
+TOOLS=()
+for ARG in "$@"; do
+    case "$ARG" in
+        --dirty) ALLOW_DIRTY=1 ;;
+        -*) echo "unknown option: $ARG (known: --dirty)" >&2; exit 1 ;;
+        *) TOOLS+=("$ARG") ;;
+    esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS_HOME="${BAM_TOOLS_HOME:-$HOME/.bam/tools}"
@@ -34,8 +41,8 @@ project_for() {
     esac
 }
 
-TOOLS=("$@")
 [ "${#TOOLS[@]}" -gt 0 ] || TOOLS=(bamdb bamtest)
+for TOOL in "${TOOLS[@]}"; do project_for "$TOOL" > /dev/null; done
 
 DIRTY=""
 if [ -n "$(git -C "$ROOT" status --porcelain --ignore-submodules=none)" ]; then
@@ -67,6 +74,11 @@ for TOOL in "${TOOLS[@]}"; do
     PROJECT="$(project_for "$TOOL")"
     [ -f "$PROJECT" ] || { echo "FAIL: $PROJECT is missing; run git submodule update --init first" >&2; exit 1; }
     DEST="$TOOLS_HOME/$TOOL"
+    # Only replace a folder this script installed: it holds INSTALLED_FROM. Anything else there is left alone.
+    if [ -e "$DEST" ] && [ ! -f "$DEST/INSTALLED_FROM" ]; then
+        echo "FAIL: $DEST exists but wasn't installed by this script (no INSTALLED_FROM); move it away first" >&2
+        exit 1
+    fi
     # Stage next to the destination so the swap is a rename on one file system.
     STAGE="$(mktemp -d "$TOOLS_HOME/.$TOOL.new.XXXXXX")"
     echo "== $TOOL: publishing $PROJECT"
@@ -77,7 +89,7 @@ for TOOL in "${TOOLS[@]}"; do
     printf 'bamtk %s, %s %s%s, installed %s\n' "$COMMIT" "$TOOL" "$SUB" "$DIRTY" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STAGE/INSTALLED_FROM"
     # Swap: move the old copy aside, move the new one in, then delete the old one. A failed publish never gets here,
     # so the working tool stays in place.
-    if [ -e "$DEST" ] || [ -L "$DEST" ]; then
+    if [ -e "$DEST" ]; then
         OLD="$TOOLS_HOME/.$TOOL.old.$$"
         mv -- "$DEST" "$OLD"
     fi

@@ -14,7 +14,7 @@ name: tool-install
 #
 # Shared-runner constraint: the build itself stays in the job's checkout (each project's bin/ and obj/, bamtk#330), but
 # ~/.nuget/packages is the runner account's persistent package cache. On a self-hosted runner, jobs (pull-request
-# jobs included) share that cache. So a caller that publishes should still not build on a runner that also runs
+# jobs included) share that cache. So a caller that publishes must not build on a runner that also runs
 # pull-request jobs; in practice, run it hosted. Keep this workflow free of inputs and secrets: the caller does any
 # publishing in its own job (bamtk#274).
 

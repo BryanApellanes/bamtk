@@ -5,7 +5,8 @@ name: build-output
 #   fail, and each allowed shape must pass.
 # - The guard (scripts/check-build-output.sh) over bamtk and every submodule this job can fetch. Submodules are fetched
 #   shallow over https with no token, so a private one is skipped and named, and the guard runs with --allow-partial.
-#   framework-test.yml runs the same guard in each framework repo's own CI, where a regression first appears.
+#   framework-test.yml runs the same guard in the CI of each framework repo that calls it, where a regression first
+#   appears; a repo that doesn't call it is covered only here and by run-tests.sh.
 # - scripts/install-tools.sh, installing bamdb and bamtest into a folder under the runner's temp directory.
 #
 # This job runs pull-request code, so it holds `contents: read` and nothing else, and no secrets.

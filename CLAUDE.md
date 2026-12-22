@@ -63,7 +63,7 @@ dotnet run --project bam/bam.csproj -- <command> [arguments]
 dotnet build submodules/bam.base/bam.base/bam.base.csproj
 ```
 
-- **Build output** goes to each project's own `bin/` and `obj/`, inside the checkout. No build writes to a folder shared across checkouts: the old `~/.bam/build` let one worktree's build overwrite another's DLLs (bamtk#330). `scripts/check-build-output.sh` fails if a project file can send output outside the checkout (an allowlist: output properties must be rooted at `$(MSBuildProjectDirectory)`); `run-tests.sh` runs it first, the `build-output` workflow runs it with its self-test, and `framework-test.yml` runs it in every framework repo's CI.
+- **Build output** goes to each project's own `bin/` and `obj/`, inside the checkout. No build writes to a folder shared across checkouts: the old `~/.bam/build` let one worktree's build overwrite another's DLLs (bamtk#330). `scripts/check-build-output.sh` fails if a project file can send output outside the checkout (an allowlist: output properties must be rooted at `$(MSBuildProjectDirectory)`); It runs in three places: `run-tests.sh` (first), bamtk's `build-output` workflow (with its self-test, over every submodule CI can fetch without a token), and `framework-test.yml` (in the CI of each framework repo that calls that workflow).
 - **Tools on PATH** (`bamdb`, `bamtest`): run `bash scripts/install-tools.sh` to publish them into `~/.bam/tools/<tool>/`, and put those folders on PATH. It refuses a checkout with uncommitted changes unless given `--dirty`. A PATH entry under `~/.bam/build` no longer updates.
 
 ## Testing

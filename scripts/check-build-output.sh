@@ -6,13 +6,16 @@
 # another's DLLs, so a test run can execute code from a different branch with nothing to say so. Each project now
 # builds into its own bin/ and obj/; this keeps it that way.
 #
-# How it checks: an allowlist, not a list of bad paths. In every tracked *.csproj, *.props and *.targets, with XML
-# comments removed, each of these properties (names matched in any case, as MSBuild does)
+# How it checks: an allowlist, not a list of bad paths. In every tracked *.csproj, *.props and *.targets (extensions in
+# any case), with XML comments removed, each of these properties (names matched in any case, as MSBuild does)
 #   OutputPath BaseOutputPath OutDir IntermediateOutputPath BaseIntermediateOutputPath MSBuildProjectExtensionsPath
 #   ArtifactsPath IntermediatePackDir PackageOutputPath PublishDir
-# must be empty or start with $(MSBuildProjectDirectory) or $(IntermediatePackDir), must not contain "..", and must
-# close on the line it opens. Any other value is flagged: a home-folder variable, an absolute path, a property that
-# holds a path built elsewhere. Separately, the text ".bam/build" (or .bam\build) anywhere outside a comment is flagged.
+# must be empty, or start with $(MSBuildProjectDirectory) or $(IntermediatePackDir) and then use no property but
+# $(Configuration), $(TargetFramework), $(MSBuildThisFileName), $(MSBuildProjectName) or $(IntermediatePackDir),
+# with no "..". Its value must sit on one line (the tags may be split). Anything else is flagged: a home-folder
+# variable, an absolute path, a property that holds a path built elsewhere, a property function. Separately, the
+# text ".bam/build" (or .bam\build) anywhere outside a comment is flagged, and a listed file that can't be read stops
+# the check.
 #
 # Limits: it reads project files, so it can't see a path passed on a command line (dotnet build --output), set in an
 # environment variable MSBuild reads, or set by an imported file outside the checkout. It skips the legacy Bam.Net
@@ -45,43 +48,62 @@ if [ -f .gitmodules ]; then
     fi
 fi
 
+# Paths come out unquoted (core.quotePath=off) and extensions match in any case, so no project file is skipped for
+# its name.
+PATTERNS=(':(icase)*.csproj' ':(icase)*.props' ':(icase)*.targets')
 list_files() {
-    git ls-files -- '*.csproj' '*.props' '*.targets'
+    git -c core.quotePath=off ls-files -z -- "${PATTERNS[@]}"
     git submodule foreach --quiet --recursive \
-        'git ls-files -- "*.csproj" "*.props" "*.targets" | sed "s#^#$displaypath/#"'
+        'git -c core.quotePath=off ls-files -z -- ":(icase)*.csproj" ":(icase)*.props" ":(icase)*.targets" | sed -z "s#^#$displaypath/#"'
 }
 
-# Reads file names on stdin; prints file:line: text for each offending line, and the count of files read on stderr.
-# Exit 0 clean, 1 with findings.
+# Reads NUL-separated file names on stdin; prints file:line: text for each offending element or line, and the count
+# of files read on stderr. Exit 0 clean, 1 with findings; a listed file that can't be read stops the check (exit 2).
 check_files() {
     perl -e '
         use strict; use warnings;
         my $props = qr/OutputPath|BaseOutputPath|OutDir|IntermediateOutputPath|BaseIntermediateOutputPath|MSBuildProjectExtensionsPath|ArtifactsPath|IntermediatePackDir|PackageOutputPath|PublishDir/i;
+        # After the allowed root, only these properties may appear in a value.
+        my $tail = qr/Configuration|TargetFramework|MSBuildThisFileName|MSBuildProjectName|IntermediatePackDir/i;
         my ($files, $found) = (0, 0);
+        local $/ = "\0";
         while (my $file = <STDIN>) {
             chomp $file;
-            next unless -f $file;
-            $files++;
-            open(my $fh, "<", $file) or die "$file: $!";
+            next if $file eq "";
+            open(my $fh, "<", $file) or do { print STDERR "cannot read $file: $!\n"; exit 2; };
             my $text = do { local $/; <$fh> };
             close $fh;
+            $files++;
             $text =~ s/\r//g;
             # Blank out comments but keep their newlines, so line numbers stay right.
             $text =~ s{<!--.*?-->}{ (my $c = $&) =~ tr/\n//cd; $c }gse;
-            my $n = 0;
-            for my $line (split /\n/, $text, -1) {
-                $n++;
+            my %bad;
+            my $line_of = sub { my $pos = shift; return 1 + (substr($text, 0, $pos) =~ tr/\n//); };
+            while ($text =~ m{\.bam[/\\]build}gi) { $bad{ $line_of->($-[0]) } = 1; }
+            # Matched over the whole text, so a tag split over lines is still seen.
+            while ($text =~ m{<\s*($props)(\s[^>]*)?>([^<]*)(</)?}g) {
+                my ($attrs, $value, $closed, $at) = ($2, $3, defined $4, $-[0]);
+                next if defined $attrs && $attrs =~ m{/\s*$};   # <OutputPath /> sets nothing
                 my $bad = 0;
-                $bad = 1 if $line =~ m{\.bam[/\\]build}i;
-                while ($line =~ m{<($props)(\s[^>]*)?>([^<]*)(</)?}g) {
-                    next if defined $2 && $2 =~ m{/\s*$};   # <OutputPath /> sets nothing
-                    my ($value, $closed) = ($3, defined $4);
-                    $value =~ s/^\s+|\s+$//g;
-                    if (!$closed) { $bad = 1; next; }
-                    next if $value eq "";
-                    $bad = 1 if $value !~ /^\$\((MSBuildProjectDirectory|IntermediatePackDir)\)/i || $value =~ /\.\./;
+                $bad = 1 if !$closed || $value =~ /\n/;          # a value that spans lines is not read here
+                (my $v = $value) =~ s/^\s+|\s+$//g;
+                if (!$bad && $v ne "") {
+                    if ($v =~ s/^\$\((MSBuildProjectDirectory|IntermediatePackDir)\)//i) {
+                        $bad = 1 if $v =~ /\.\./;
+                        while ($v =~ /\$\(([^)]*)\)?/g) { my $name = $1; $bad = 1 unless $name =~ /^(?:$tail)$/; }
+                    } else {
+                        $bad = 1;
+                    }
                 }
-                if ($bad) { (my $show = $line) =~ s/^\s+|\s+$//g; print "$file:$n: $show\n"; $found = 1; }
+                $bad{ $line_of->($at) } = 1 if $bad;
+            }
+            if (%bad) {
+                my @lines = split /\n/, $text, -1;
+                for my $n (sort { $a <=> $b } keys %bad) {
+                    (my $show = $lines[$n - 1] // "") =~ s/^\s+|\s+$//g;
+                    print "$file:$n: $show\n";
+                }
+                $found = 1;
             }
         }
         print STDERR "$files\n";
@@ -92,7 +114,7 @@ check_files() {
 COUNT_FILE="$(mktemp)"
 trap 'rm -f -- "$COUNT_FILE"' EXIT
 STATUS=0
-list_files | tr '\\' '/' | { grep -vE "$EXCLUDE" || true; } | sort -u | check_files 2>"$COUNT_FILE" || STATUS=$?
+list_files | tr '\\' '/' | { grep -zvE "$EXCLUDE" || true; } | sort -zu | check_files 2>"$COUNT_FILE" || STATUS=$?
 FILES="$(tail -1 "$COUNT_FILE")"
 
 if [ "$STATUS" != 0 ]; then
