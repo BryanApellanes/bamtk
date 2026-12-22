@@ -11,6 +11,7 @@ on:
       - .github/workflows/framework-test-selftest.yml
       - .github/scripts/sibling_layout.py
       - .github/scripts/report_failures.sh
+      - scripts/check-build-output.sh
   workflow_dispatch:
 
 permissions:

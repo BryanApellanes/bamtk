@@ -12,10 +12,10 @@ name: tool-install
 # Runners come from the repo variable CI_RUNS_ON_LINUX (a JSON runs-on value such as ["self-hosted","linux","x64"]);
 # unset means GitHub-hosted ubuntu-latest.
 #
-# Shared-runner constraint: the build writes to the runner account's persistent ~/.bam/build and ~/.nuget/packages.
-# On a self-hosted runner, jobs (pull-request jobs included) share those, and concurrent runs can pack each other's
-# output. So a caller that publishes must not build on a runner that also runs pull-request jobs, unless it builds
-# from a clean output; in practice, run it hosted. Keep this workflow free of inputs and secrets: the caller does any
+# Shared-runner constraint: the build itself stays in the job's checkout (each project's bin/ and obj/, bamtk#330), but
+# ~/.nuget/packages is the runner account's persistent package cache. On a self-hosted runner, jobs (pull-request
+# jobs included) share that cache. So a caller that publishes must not build on a runner that also runs
+# pull-request jobs; in practice, run it hosted. Keep this workflow free of inputs and secrets: the caller does any
 # publishing in its own job (bamtk#274).
 
 on:

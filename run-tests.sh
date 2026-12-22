@@ -3,13 +3,15 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BAMTEST_PROJECT="$SCRIPT_DIR/submodules/bamtest/bamtest/bamtest.csproj"
-BAMTEST_BIN="$HOME/.bam/build/Release/bamtest/net10.0/bamtest"
 SOLUTION="$SCRIPT_DIR/bamtk.sln"
 
 # Test run output rooted at ~/.bam/test/runs/{git-sha}
 GIT_SHA="$(cd "$SCRIPT_DIR" && git rev-parse --short HEAD)"
 RUN_DIR="$HOME/.bam/test/runs/$GIT_SHA"
-ASSEMBLY_DIR="$RUN_DIR/build"
+# Test assemblies build inside this checkout (obj/ is git-ignored). Under ~/.bam/test/runs/<sha>/ they were shared by
+# every checkout at the same commit, so two runs could delete and replace each other's assemblies (bamtk#330).
+# Reports still go to RUN_DIR; giving each checkout its own run folder is tracked separately.
+ASSEMBLY_DIR="$SCRIPT_DIR/obj/test-run/build"
 COVERAGE_XML="$RUN_DIR/bamtk.coverage.cobertura.xml"
 REPORT_DIR="$RUN_DIR/coverage-report"
 
@@ -51,8 +53,11 @@ to_native() {
 # directory — most importantly a DAO test SQLite database in an outdated/invalid
 # schema state — can cause spurious, non-deterministic test failures. Rotate the
 # per-SHA run directory so every run regenerates its databases and assemblies.
-rm -rf "$RUN_DIR"
-mkdir -p "$ASSEMBLY_DIR"
+rm -rf "$RUN_DIR" "$ASSEMBLY_DIR"
+mkdir -p "$RUN_DIR" "$ASSEMBLY_DIR"
+
+# Every project must build inside this checkout; a shared output folder lets other checkouts' builds leak in (bamtk#330).
+bash "$SCRIPT_DIR/scripts/check-build-output.sh"
 
 # Build bamtest
 echo "Building bamtest..."
@@ -81,7 +86,17 @@ while IFS= read -r TEST_PROJECT; do
         --output "$(to_native "$ASSEMBLY_DIR/$PROJECT_NAME")" -v quiet
 done <<< "$TEST_PROJECTS"
 
-# Determine the bamtest executable
+# Determine the bamtest executable: the build output of this checkout's bamtest, wherever its csproj puts it.
+# It used to be read from the shared ~/.bam/build, which any other checkout's build could overwrite (bamtk#330).
+# Capture first and check the exit code: piping straight into tr would hide an MSBuild error behind "not found".
+if ! BAMTEST_DIR="$(dotnet msbuild "$(to_native "$BAMTEST_PROJECT")" -p:Configuration=Release -getProperty:TargetDir)"; then
+    echo "ERROR: could not read bamtest's output folder from $BAMTEST_PROJECT:" >&2
+    echo "$BAMTEST_DIR" >&2
+    exit 1
+fi
+BAMTEST_DIR="$(printf '%s' "$BAMTEST_DIR" | tr -d '\r')"
+if command -v cygpath >/dev/null 2>&1; then BAMTEST_DIR="$(cygpath -u "$BAMTEST_DIR")"; fi
+BAMTEST_BIN="${BAMTEST_DIR%/}/bamtest"
 if [ -f "${BAMTEST_BIN}.exe" ]; then
     BAMTEST="${BAMTEST_BIN}.exe"
 elif [ -f "$BAMTEST_BIN" ]; then

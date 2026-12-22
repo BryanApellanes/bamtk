@@ -3,7 +3,7 @@
 # group (bamtk#179). Fails when any step fails or an output is missing.
 #
 # The feed, the tool path and the files commands write are in a scratch directory. The build itself goes to the
-# usual ~/.bam/build output, as every bamtk build does.
+# projects' own bin/ and obj/ folders, as every bamtk build does (bamtk#330).
 #
 # Usage: bash bam/scripts/test-tool-install.sh [--keep]
 #   --keep  leave the scratch directory in place and print its path.

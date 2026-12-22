@@ -55,7 +55,7 @@ on:
         type: string
         default: bamtk
       scripts-ref:
-        description: bamtk commit or branch to take the CI scripts (sibling_layout.py, report_failures.sh) from.
+        description: bamtk commit or branch to take the CI scripts (sibling_layout.py, report_failures.sh, check-build-output.sh) from.
         type: string
         default: bamtk
       allow-no-tests:
@@ -100,8 +100,14 @@ jobs:
           repository: BryanApellanes/bamtk
           ref: ${{ inputs.scripts-ref }}
           path: .bamtk-ci
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            scripts
           persist-credentials: false
+      - name: Check that no project sends output outside the repo
+        # bamtk#330: a build output folder shared by every checkout lets one checkout's build replace another's DLLs.
+        # --allow-partial: a framework repo's own submodules (legacy trees) aren't fetched here.
+        run: bash .bamtk-ci/scripts/check-build-output.sh --allow-partial "$REPO"
 
       - name: Fetch sibling framework repos at the commits bamtk records
         run: python3 .bamtk-ci/.github/scripts/sibling_layout.py "$REPO" "$BAMTK_REF"

@@ -63,7 +63,8 @@ dotnet run --project bam/bam.csproj -- <command> [arguments]
 dotnet build submodules/bam.base/bam.base/bam.base.csproj
 ```
 
-- **Build output** is redirected out of the tree to `~/.bam/build/{Configuration}/{project}/` (see the `OutputPath` in each csproj), and NuGet packs to `~/.bam/build/pack/`. The `bam` tool publishes to `~/.bam/build/pack/`.
+- **Build output** goes to each project's own `bin/` and `obj/`, inside the checkout. No build writes to a folder shared across checkouts: the old `~/.bam/build` let one worktree's build overwrite another's DLLs (bamtk#330). `scripts/check-build-output.sh` fails if a project file can send output outside the checkout (an allowlist: output properties must be rooted at `$(MSBuildProjectDirectory)`); It runs in three places: `run-tests.sh` (first), bamtk's `build-output` workflow (with its self-test, over every submodule CI can fetch without a token), and `framework-test.yml` (in the CI of each framework repo that calls that workflow).
+- **Tools on PATH** (`bamdb`, `bamtest`): run `bash scripts/install-tools.sh` to publish them into `~/.bam/tools/<tool>/`, and put those folders on PATH. It refuses a checkout with uncommitted changes unless given `--dirty`. A PATH entry under `~/.bam/build` no longer updates.
 
 ## Testing
 
@@ -73,7 +74,7 @@ dotnet build submodules/bam.base/bam.base/bam.base.csproj
   ```bash
   ./run-tests.sh            # defaults to the unit-test switch (--ut / /ut)
   ```
-  The script builds `bamtest`, builds the solution into a per-SHA run dir, runs tests, emits Cobertura XML, and generates an HTML report via `reportgenerator`. Artifacts are rooted at `~/.bam/test/runs/{git-short-sha}/` (`coverage-report/index.html`).
+  The script builds `bamtest`, builds each test project into `obj/test-run/build/<project>` inside the checkout, runs tests, emits Cobertura XML, and generates an HTML report via `reportgenerator`. Reports are rooted at `~/.bam/test/runs/{git-short-sha}/` (`coverage-report/index.html`). That folder is still shared by every checkout at the same commit, and a run deletes it when it starts; bamtk#370 tracks giving each checkout its own.
 - **Argument style:** switches use Windows style (`/switch:value`) on Windows and POSIX style (`--switch=value`) elsewhere; override with `BAM_ARG_STYLE=Windows|Posix`. `run-tests.sh` sets `MSYS_NO_PATHCONV=1` to stop Git Bash mangling `/switch` paths.
 - **Baseline first:** establish a passing/failing baseline from the `bamtk` branch before changing code; some tests may be flaky and fail for reasons unrelated to a given change.
 
@@ -168,5 +169,5 @@ Handlebars templates live under `bam.generators/` (e.g. `Class.hbs`, `Dto.hbs`, 
 
 - **`submodules/legacy/`** holds legacy code — avoid modifying unless explicitly asked.
 - **Custom stack everywhere:** reach for `ServiceRegistry`, `bamtest`, and the built-in data/server libraries before introducing an external dependency; matching the existing pattern is the priority.
-- **Build artifacts live under `~/.bam/`**, not `bin/`/`obj/` in-tree — check there when a build "produced nothing."
+- **Build artifacts live in each project's `bin/`/`obj/`.** Test reports and coverage still go under `~/.bam/test/runs/` (shared per commit, bamtk#370), and installed tools under `~/.bam/tools/`.
 - When making design decisions or bug fixes, reference the entire codebase (all 44 submodules) and the relevant entry-point READMEs for context.
