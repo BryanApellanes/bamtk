@@ -12,12 +12,18 @@ name: test-results
 # (bambot, bam.openapi, bake, bamid): this job holds no GitHub credential that could fetch them. skipped.txt lists
 # each project left out and why.
 #
+# The build and the tests run in a rootless podman container from a .NET SDK image pinned by digest, which mounts only
+# the checkout and a scratch folder in the job's temp folder (HOME, NuGet, tools and test runs all live there). Test
+# code and the packages it loads never see the runner account's home: its ssh keys, the deploy key, or the other
+# publish runners that account hosts. Fetching submodules and pushing the result happen on the host, without the
+# account's git config. Nothing installs to the account.
+#
 # Where it runs:
 # - push to bamtk, the nightly schedule and manual dispatch: the publish runner (vars.CI_RUNS_ON_PUBLISH, the
 #   beelink's ghpublish account). Its job guard (/usr/local/lib/ci-publish-guard.sh) allows only this file, on branch
 #   bamtk, for those three events. It writes with a deploy key that can push to test-results and nothing else; the
-#   key's private half sits on that account's disk and is never a GitHub secret. Nightly skips a commit already
-#   recorded.
+#   key's private half sits on that account's disk and is never a GitHub secret; only the push step, on the host, reads
+#   it. Nightly skips a commit already recorded, and a nightly failure opens a `ci-failure` issue (report job).
 # - pull_request (changes to this job's own files): the shared runner account (vars.CI_RUNS_ON_LINUX), or GitHub-hosted
 #   ubuntu-latest while bamtk doesn't set it, like bamtk's other workflows. Neither holds a push credential. It runs everything except the push, so a change is exercised before it merges. A fork's pull
 #   request never runs here.
@@ -81,21 +87,6 @@ jobs:
             echo "recorded=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up .NET 10
-        if: steps.seen.outputs.recorded != 'true'
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Install the coverage tools
-        if: steps.seen.outputs.recorded != 'true'
-        # dotnet-coverage (bamtest --coverage calls it by name) and ReportGenerator, into the job's temp folder rather
-        # than the account's global tools, so nothing outlives the job.
-        run: |
-          dotnet tool install dotnet-coverage --version 18.12.0 --tool-path "$RUNNER_TEMP/tools"
-          dotnet tool install dotnet-reportgenerator-globaltool --version 5.6.4 --tool-path "$RUNNER_TEMP/tools"
-          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
-
       - name: Run the tests
         id: run
         if: steps.seen.outputs.recorded != 'true'
@@ -118,3 +109,16 @@ jobs:
         run: |
           echo "::error::the test run exited ${{ steps.run.outputs.code }}; see summary.txt in the result"
           exit 1
+
+  report:
+    # A nightly run that fails opens (or updates) one `ci-failure` issue, and the next clean one closes it
+    # (bamtk#168).
+    needs: [record]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    uses: ./.github/workflows/report-ci-failure.yml
+    with:
+      results: ${{ join(needs.*.result, ' ') }}

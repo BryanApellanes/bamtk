@@ -2,6 +2,7 @@
 # Tests scripts/test-results/{record,push}.sh and .github/scripts/init_referenced_submodules.py --private (bamtk#306). run.sh needs dotnet and the network; the
 # pull_request leg of test-results.yml runs it. Usage: bash scripts/test-results/test-results.test.sh
 set -uo pipefail
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0
@@ -86,6 +87,18 @@ bash "$here/push.sh" push "$tmp/d2" bamtk def456 >/dev/null 2>&1 && [ -n "$(git 
 check "a second commit adds a folder beside the first" $?
 bash "$here/push.sh" push "$tmp/d1" bamtk '../x' >/dev/null 2>&1; [ $? -eq 2 ]
 check "a commit name with a path in it is refused" $?
+export TEST_RESULTS_RETRY_DELAY=0
+printf '#!/bin/sh\nf="%s/rejected-once"\n[ -f "$f" ] && exit 0\n: >"$f"; echo "rejecting once" >&2; exit 1\n' "$tmp" >"$tmp/remote.git/hooks/pre-receive"
+chmod +x "$tmp/remote.git/hooks/pre-receive"
+out=$(bash "$here/push.sh" push "$tmp/d1" bamtk aaa111 2>&1); rc=$?
+[ $rc -eq 0 ] && [[ "$out" == *"attempt 1 of 3"* ]] && [ -n "$(git -C "$tmp/remote.git" ls-tree main bamtk/aaa111/)" ]
+check "a push rejected once is retried and lands" $?
+printf '#!/bin/sh\necho "always rejecting" >&2\nexit 1\n' >"$tmp/remote.git/hooks/pre-receive"
+out=$(bash "$here/push.sh" push "$tmp/d1" bamtk bbb222 2>&1); rc=$?
+[ $rc -eq 1 ] && [ "$(grep -c 'push rejected' <<<"$out")" = 3 ] && [[ "$out" == *"could not push bamtk/bbb222"* ]] \
+  && [ -z "$(git -C "$tmp/remote.git" ls-tree main bamtk/bbb222/)" ]
+check "a push rejected three times gives up with exit 1" $?
+rm -f "$tmp/remote.git/hooks/pre-receive"
 mkdir -p "$tmp/emptydir"; bash "$here/push.sh" push "$tmp/emptydir" bamtk 0a0a >/dev/null 2>&1; [ $? -ne 0 ]
 check "an empty result folder is refused" $?
 TEST_RESULTS_URL=git@github.com:x/y.git TEST_RESULTS_KEY="$tmp/nokey" bash "$here/push.sh" exists bamtk abc >/dev/null 2>&1; [ $? -ne 0 ]

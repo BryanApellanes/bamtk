@@ -3,10 +3,13 @@
 #   push.sh exists <repo-folder> <commit>          exit 0 when <repo-folder>/<commit>/ is recorded, 1 when not
 #   push.sh push <src> <repo-folder> <commit>      copies <src>/* to <repo-folder>/<commit>/ and pushes
 # TEST_RESULTS_URL is the repo (default git@github.com:BryanApellanes/test-results.git) and TEST_RESULTS_BRANCH its
-# branch (default main). Over ssh it uses only TEST_RESULTS_KEY (a write deploy key on the publish account) and the
+# branch (default main). A rejected push is retried twice on a fresh clone of the new tip, TEST_RESULTS_RETRY_DELAY
+# (default 5) seconds apart, then twice that. Over ssh it uses only TEST_RESULTS_KEY (a write deploy key on the publish account) and the
 # pinned GitHub host keys below, never the account's own ssh config or agent. A commit already recorded is left alone,
 # so a nightly re-run of the same commit changes nothing.
 set -euo pipefail
+# The account's own git config (url rewrites, credential helpers) must not steer the clone or the push.
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 url="${TEST_RESULTS_URL:-git@github.com:BryanApellanes/test-results.git}"
 branch="${TEST_RESULTS_BRANCH:-main}"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
@@ -42,8 +45,8 @@ case "$verb" in
             git -C "$work/r" -c user.name="bamtk test-results" -c user.email="test-results@users.noreply.github.com" \
                 commit -q -m "$folder $commit"
             if git -C "$work/r" push -q origin "HEAD:$branch"; then echo "recorded $folder/$commit"; exit 0; fi
-            echo "push rejected (attempt $attempt); retrying on the new tip" >&2
-            sleep $((attempt * 5))
+            echo "push rejected (attempt $attempt of 3)" >&2
+            [ "$attempt" = 3 ] || sleep $((attempt * ${TEST_RESULTS_RETRY_DELAY:-5}))
         done
         echo "could not push $folder/$commit" >&2; exit 1 ;;
     *) echo "usage: push.sh exists <repo-folder> <commit> | push <src> <repo-folder> <commit>" >&2; exit 2 ;;

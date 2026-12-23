@@ -2,38 +2,52 @@
 # One bamtk test run for the test-results repo (bamtk#306). Run from the bamtk checkout root, with no submodules
 # initialized:
 #   run.sh <dest>
-# It initializes the submodules the solution's projects reach (over https, no credential), runs run-tests.sh on a copy
-# of bamtk.sln without the projects that are in, or reference, a private submodule, and writes the result folder to <dest> (record.sh).
-# Exits with the test run's exit code, after the folder is written, so the job shows red when tests fail and the
-# result is still recorded.
+# On the host it initializes the submodules the solution's projects reach (git over https, no credential; no project
+# code runs), leaving out every project that is in, or references, a private submodule. The build and the tests then
+# run in a container (in-container.sh) that sees only this checkout and a scratch folder: not the account's home, its
+# ssh keys or the other runners on it. The result folder is copied to <dest>.
+# Exits with the test run's exit code, after <dest> is written, so failing tests show red and are still recorded.
+#   OCI                  container engine (default podman)
+#   BAMTK_TEST_IMAGE     .NET SDK image, pinned by digest (default below)
+#   BAMTK_TEST_MEMORY    container memory limit (default 12g)
+#   BAMTK_PRIVATE_SUBMODULES  comma-separated (default bambot,bam.openapi,bake,bamid)
 set -euo pipefail
+# The account's own git config (url rewrites, credential helpers) must not steer these fetches.
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 dest="${1:?usage: run.sh <dest>}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f bamtk.sln ] && [ -f .gitmodules ] || { echo "run this from the bamtk checkout root" >&2; exit 2; }
+image="${BAMTK_TEST_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e}"
 tmp="${RUNNER_TEMP:-$(mktemp -d)}"
-skipped="$tmp/skipped.txt"
-# The private submodules: a job with no GitHub credential can't fetch them. Every project in one, or reaching one through
-# its references, is left out and listed in skipped.txt.
+work="$tmp/test-work"
+rm -rf "$work"; mkdir -p "$work/home" "$work/tmp"
+skipped="$work/skipped.txt"
 private="${BAMTK_PRIVATE_SUBMODULES-bambot,bam.openapi,bake,bamid}"
 mapfile -t projects < <(grep -oE '"[^"]+\.csproj"' bamtk.sln | tr -d '"' | tr '\\' '/' | LC_ALL=C sort -u)
 [ "${#projects[@]}" -gt 0 ] || { echo "no projects in bamtk.sln" >&2; exit 1; }
-"${PYTHON:-python3}" -I .github/scripts/init_referenced_submodules.py --private "$private" --kept "$tmp/kept.txt" --skipped "$skipped" \
-    "${projects[@]}"
-echo "$(wc -l <"$tmp/kept.txt" | tr -d ' ') project(s) to build; $(wc -l <"$skipped" | tr -d ' ') left out"
+"${PYTHON:-python3}" -I .github/scripts/init_referenced_submodules.py --private "$private" --kept "$work/kept.txt" \
+    --skipped "$skipped" "${projects[@]}"
+echo "$(wc -l <"$work/kept.txt" | tr -d ' ') project(s) to build; $(wc -l <"$skipped" | tr -d ' ') left out"
 # The private projects themselves, then each reference that pulled in a public project.
 cut -f2 "$skipped" | sed 's#^references \(submodules/[^/]*\)/.*#references \1#' | LC_ALL=C sort | uniq -c
-cp bamtk.sln bamtk.public.sln
-if [ -s "$skipped" ]; then
-    mapfile -t drop < <(cut -f1 "$skipped")
-    dotnet sln bamtk.public.sln remove "${drop[@]}" >/dev/null
-fi
-# Keep run folders in the job's temp folder, not the account's ~/.bam, which nothing would clean.
-export BAM_TEST_RUNS_ROOT="$tmp/runs"
-log="$tmp/console.log"
 code=0
-BAMTK_TEST_SOLUTION="$PWD/bamtk.public.sln" BAM_ARG_STYLE=Posix bash run-tests.sh >"$log" 2>&1 || code=$?
+"${OCI:-podman}" run --rm --memory "${BAMTK_TEST_MEMORY:-12g}" --pids-limit 8192 \
+    -v "$PWD:/src" -v "$work:/work" -w /src \
+    -e HOME=/work/home -e TMPDIR=/work/tmp -e BAM_TEST_RUNS_ROOT=/work/runs \
+    -e DOTNET_NOLOGO=1 -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    -e GITHUB_SHA -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_SERVER_URL -e GITHUB_EVENT_NAME \
+    "$image" bash scripts/test-results/in-container.sh /work/skipped.txt /work/result >"$work/container.log" 2>&1 || code=$?
+log="$work/console.log"; [ -f "$log" ] || log="$work/container.log"
 # Test output must not issue workflow commands (bamtk#241).
 token="tail-$RANDOM$RANDOM$RANDOM"
 echo "::stop-commands::$token"; tail -40 "$log"; echo "::$token::"
-bash "$here/record.sh" "$(bash scripts/test-run-dir.sh .)" "$log" "$code" "$skipped" "$dest"
+mkdir -p "$dest"
+if [ -f "$work/result/summary.txt" ]; then
+    cp -R "$work/result"/. "$dest"/
+    echo "recorded $(head -1 "$dest/summary.txt") into $dest"
+else
+    # The container stopped before recording (no image, a tool install failed): record what it printed.
+    [ "$code" != 0 ] || code=1
+    bash "$here/record.sh" "$work/none" "$work/container.log" "$code" "$skipped" "$dest"
+fi
 exit "$code"
