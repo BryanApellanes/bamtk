@@ -22,7 +22,8 @@ mkdir -p "$dest"
 } >"$dest/summary.txt"
 gzip -9nc "$log" >"$dest/console.log.gz"
 cp "$skipped" "$dest/skipped.txt"
-cobertura=$(find "$run_dir" -maxdepth 1 -name '*.cobertura.xml' -type f 2>/dev/null | head -1)
+# The run folder may not exist (the run never started); find then fails, which isn't an error here.
+cobertura=$( (find "$run_dir" -maxdepth 1 -name '*.cobertura.xml' -type f 2>/dev/null || true) | head -1)
 if [ -n "$cobertura" ]; then
     gzip -9nc "$cobertura" >"$dest/coverage.cobertura.xml.gz"
     if command -v reportgenerator >/dev/null 2>&1; then

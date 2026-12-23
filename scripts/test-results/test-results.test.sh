@@ -65,6 +65,8 @@ mkdir -p "$tmp/run2"; printf 'crash\n' >"$tmp/log2"
 bash "$here/record.sh" "$tmp/run2" "$tmp/log2" 134 "$tmp/sk" "$tmp/d2" >/dev/null 2>&1 \
   && [ "$(cat "$tmp/d2/summary.txt")" = "$(printf 'no Test Summary line\nexit 134\nleft out 1 project(s); see skipped.txt')" ] && [ ! -e "$tmp/d2/coverage.cobertura.xml.gz" ]
 check "a crash with no summary and no coverage is still recorded" $?
+bash "$here/record.sh" "$tmp/no-such-run" "$tmp/log2" 125 "$tmp/sk" "$tmp/d4" >/dev/null 2>&1 && [ -f "$tmp/d4/run.txt" ]
+check "a run folder that doesn't exist is still recorded, with run.txt" $?
 bash "$here/record.sh" "$tmp/run" "$tmp/log" abc "$tmp/sk" "$tmp/d3" >/dev/null 2>&1; [ $? -ne 0 ]
 check "a non-numeric exit code is refused" $?
 
@@ -105,6 +107,50 @@ mkdir -p "$tmp/emptydir"; bash "$here/push.sh" push "$tmp/emptydir" bamtk 0a0a >
 check "an empty result folder is refused" $?
 TEST_RESULTS_URL=git@github.com:x/y.git TEST_RESULTS_KEY="$tmp/nokey" bash "$here/push.sh" exists bamtk abc >/dev/null 2>&1; [ $? -ne 0 ]
 check "over ssh, a missing key file fails before any network call" $?
+
+# --- run.sh with a stub container engine (no podman, no dotnet): what the host does with what the container leaves
+fake="$tmp/fake"; mkdir -p "$fake/app" "$fake/scripts/test-results" "$fake/.github/scripts"
+: >"$fake/.gitmodules"; printf '<Project></Project>\n' >"$fake/app/app.csproj"
+printf 'Project("{FAE04EC0}") = "app", "app\\app.csproj", "{1}"\n' >"$fake/bamtk.sln"
+cp "$here"/run.sh "$here"/record.sh "$fake/scripts/test-results/"; cp "$init" "$fake/.github/scripts/"
+cat >"$tmp/oci" <<'STUB'
+#!/usr/bin/env bash
+# Stub engine. "rm" is a no-op; "run" finds the /work mount and acts out STUB_MODE.
+[ "$1" = run ] || exit 0
+echo "$*" >>"$STUB_LOG"
+w=""; prev=""; for a in "$@"; do [ "$prev" = -v ] && case "$a" in *:/work) w="${a%:/work}";; esac; prev="$a"; done
+case "$STUB_MODE" in
+  never) echo "Error: image not known" >&2; exit 125 ;;
+  midrun) printf 'Starting: X.Y\nTesting when a crash happens failed \n\tbecause it crashed\n' >"$w/console.log"; exit 137 ;;
+  links) mkdir -p "$w/result"; ln -s /etc/hostname "$w/result/summary.txt"; ln -s /etc/hostname "$w/console.log"; exit 0 ;;
+  partlink) mkdir -p "$w/result"; printf 'Test Summary: 3 passed, 0 failed, 0 skipped\nexit 0\n' >"$w/result/summary.txt"
+            ln -s /etc/hostname "$w/result/coverage.md"; printf 'evil\n' >"$w/result/extra.sh"; printf 'x\n' >"$w/skipped.txt"; exit 0 ;;
+esac
+STUB
+chmod +x "$tmp/oci"
+runfake() { # mode -> sets rc, out; dest is $tmp/rf-<mode>
+    rm -rf "$tmp/rt-$1" "$tmp/rf-$1"; mkdir -p "$tmp/rt-$1"
+    out=$(cd "$fake" && STUB_MODE="$1" STUB_LOG="$tmp/stub-$1.log" OCI="$tmp/oci" RUNNER_TEMP="$tmp/rt-$1" PYTHON="$py" \
+          GIT_CONFIG_COUNT=0 bash scripts/test-results/run.sh "$tmp/rf-$1" 2>&1); rc=$?
+}
+runfake never
+[ $rc -eq 125 ] && grep -q 'image not known' <(gzip -dc "$tmp/rf-never/console.log.gz") && grep -q '^exit 125$' "$tmp/rf-never/summary.txt"
+check "a container that never starts is recorded with its error and exit code" $?
+grep -q -- '-v [^ ]*:/src:ro ' "$tmp/stub-never.log" && ! grep -q -- ':/src ' "$tmp/stub-never.log" && grep -q -- '--timeout ' "$tmp/stub-never.log" && grep -q -- '--name ' "$tmp/stub-never.log"
+check "the checkout is mounted read-only, and the container is named and timed out" $?
+runfake midrun
+[ $rc -eq 137 ] && grep -q 'crash happens failed' <(gzip -dc "$tmp/rf-midrun/console.log.gz") && [[ "$out" == *"crash happens failed"* ]]
+check "a container killed mid-run is recorded from the test log it wrote, and the failure is shown" $?
+links=0; ln -s "$tmp/x" "$tmp/link-probe" 2>/dev/null && [ -L "$tmp/link-probe" ] || links=1
+if [ $links -eq 0 ]; then
+runfake links
+[ $rc -ne 0 ] && [ ! -L "$tmp/rf-links/summary.txt" ] && ! grep -qF "$(cat /etc/hostname 2>/dev/null || echo NOHOST)" "$tmp/rf-links/summary.txt" && ! gzip -dc "$tmp/rf-links/console.log.gz" | grep -qxF "$(cat /etc/hostname 2>/dev/null || echo NOHOST)"
+check "links left as summary.txt or console.log are not followed; the run is recorded as failed" $?
+else echo "skip links left as summary.txt or console.log (this system can't make symlinks; Linux CI runs it)"; fi
+runfake partlink
+[ $rc -eq 0 ] && [ -f "$tmp/rf-partlink/summary.txt" ] && [ ! -e "$tmp/rf-partlink/coverage.md" ] && [ ! -e "$tmp/rf-partlink/extra.sh" ] \
+  && ! grep -qx 'x' "$tmp/rf-partlink/skipped.txt" && { [ $links -ne 0 ] || [[ "$out" == *"left out coverage.md"* ]]; }
+check "only the expected regular files are copied, and skipped.txt is the host's own" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

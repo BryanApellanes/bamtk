@@ -78,6 +78,7 @@ jobs:
         run: |
           echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "RESULT=$RUNNER_TEMP/result" >> "$GITHUB_ENV"
+          echo "BAMTK_TEST_CONTAINER=bamtk-test-results-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +121,11 @@ jobs:
         run: |
           echo "::error::the test run exited $CODE; see summary.txt in the result"
           exit 1
+
+      - name: Remove the test container if it outlived the step
+        # run.sh removes it on exit and podman's --timeout kills it, but a cancelled job can stop run.sh first.
+        if: always()
+        run: podman rm -f -i "$BAMTK_TEST_CONTAINER" >/dev/null 2>&1 || true
 
   report:
     # A nightly run that fails opens (or updates) one `ci-failure` issue, and the next clean one closes it

@@ -30,14 +30,29 @@ mapfile -t projects < <(grep -oE '"[^"]+\.csproj"' bamtk.sln | tr -d '"' | tr '\
 echo "$(wc -l <"$work/kept.txt" | tr -d ' ') project(s) to build; $(wc -l <"$skipped" | tr -d ' ') left out"
 # The private projects themselves, then each reference that pulled in a public project.
 cut -f2 "$skipped" | sed 's#^references \(submodules/[^/]*\)/.*#references \1#' | LC_ALL=C sort | uniq -c
+oci="${OCI:-podman}"
+# The host keeps its own copy of the skip list; the container gets another one.
+cp "$skipped" "$tmp/skipped.host.txt"
+name="${BAMTK_TEST_CONTAINER:-bamtk-test-results-$$}"
+cleanup() { "$oci" rm -f -i "$name" >/dev/null 2>&1 || true; }
+trap cleanup EXIT INT TERM
+cleanup
+# The checkout is mounted read-only: the container builds a copy of it under /work, so nothing it does can change the
+# scripts, .git or files the host uses afterwards. /work is the only place it writes, and the host reads back only
+# the expected result files, as regular files (below). --timeout kills it if it runs past the job's budget.
 code=0
-"${OCI:-podman}" run --rm --memory "${BAMTK_TEST_MEMORY:-12g}" --pids-limit 8192 \
-    -v "$PWD:/src" -v "$work:/work" -w /src \
+"$oci" run --rm --name "$name" --init --timeout "${BAMTK_TEST_TIMEOUT:-4800}" \
+    --memory "${BAMTK_TEST_MEMORY:-12g}" --pids-limit 8192 \
+    -v "$PWD:/src:ro" -v "$work:/work" -w /work \
     -e HOME=/work/home -e TMPDIR=/work/tmp -e BAM_TEST_RUNS_ROOT=/work/runs \
     -e DOTNET_NOLOGO=1 -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     -e GITHUB_SHA -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_SERVER_URL -e GITHUB_EVENT_NAME \
-    "$image" bash scripts/test-results/in-container.sh /work/skipped.txt /work/result >"$work/container.log" 2>&1 || code=$?
-log="$work/console.log"; [ -f "$log" ] || log="$work/container.log"
+    "$image" bash /src/scripts/test-results/in-container.sh /work/skipped.txt /work/result >"$tmp/container.log" 2>&1 || code=$?
+cleanup
+# regular <path>: true for a regular file that isn't a link (the container could have left a link or a FIFO).
+regular() { [ -f "$1" ] && [ ! -L "$1" ]; }
+log="$tmp/container.log"
+if regular "$work/console.log"; then head -c 209715200 "$work/console.log" >"$tmp/console.log"; log="$tmp/console.log"; fi
 # Test output must not issue workflow commands (bamtk#241).
 token="tail-$RANDOM$RANDOM$RANDOM"
 # Show the failing tests and each project's result line; when there are none (the run stopped early), the log's tail.
@@ -46,12 +61,17 @@ results=$({ grep -E -A3 '^Testing .* failed $' "$log" | head -60; grep -E '^ +\[
 if [ -n "$results" ]; then printf '%s\n' "$results"; else tail -40 "$log"; fi
 echo "::$token::"
 mkdir -p "$dest"
-if [ -f "$work/result/summary.txt" ]; then
-    cp -R "$work/result"/. "$dest"/
+if [ -d "$work/result" ] && [ ! -L "$work/result" ] && regular "$work/result/summary.txt"; then
+    for f in summary.txt console.log.gz coverage.cobertura.xml.gz coverage.md run.txt; do
+        if regular "$work/result/$f"; then cp -- "$work/result/$f" "$dest/$f"
+        elif [ -e "$work/result/$f" ] || [ -L "$work/result/$f" ]; then echo "::warning::left out $f: not a regular file"; fi
+    done
+    cp "$tmp/skipped.host.txt" "$dest/skipped.txt"
     echo "recorded $(head -1 "$dest/summary.txt") into $dest"
 else
-    # The container stopped before recording (no image, a tool install failed): record what it printed.
+    # The container stopped before recording (no image, a tool install failed, killed) or left something other than a
+    # regular summary.txt: record what it printed.
     [ "$code" != 0 ] || code=1
-    bash "$here/record.sh" "$work/none" "$work/container.log" "$code" "$skipped" "$dest"
+    bash "$here/record.sh" "$work/none" "$log" "$code" "$tmp/skipped.host.txt" "$dest"
 fi
 exit "$code"
