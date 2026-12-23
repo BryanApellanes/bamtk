@@ -20,6 +20,8 @@ mapfile -t projects < <(grep -oE '"[^"]+\.csproj"' bamtk.sln | tr -d '"' | tr '\
 "${PYTHON:-python3}" -I .github/scripts/init_referenced_submodules.py --private "$private" --kept "$tmp/kept.txt" --skipped "$skipped" \
     "${projects[@]}"
 echo "$(wc -l <"$tmp/kept.txt" | tr -d ' ') project(s) to build; $(wc -l <"$skipped" | tr -d ' ') left out"
+# The private projects themselves, then each reference that pulled in a public project.
+cut -f2 "$skipped" | sed 's#^references \(submodules/[^/]*\)/.*#references \1#' | LC_ALL=C sort | uniq -c
 cp bamtk.sln bamtk.public.sln
 if [ -s "$skipped" ]; then
     mapfile -t drop < <(cut -f1 "$skipped")

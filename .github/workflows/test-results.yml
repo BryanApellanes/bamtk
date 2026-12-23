@@ -18,8 +18,8 @@ name: test-results
 #   bamtk, for those three events. It writes with a deploy key that can push to test-results and nothing else; the
 #   key's private half sits on that account's disk and is never a GitHub secret. Nightly skips a commit already
 #   recorded.
-# - pull_request (changes to this job's own files): the shared runner account (vars.CI_RUNS_ON_LINUX), which holds no
-#   push credential. It runs everything except the push, so a change is exercised before it merges. A fork's pull
+# - pull_request (changes to this job's own files): the shared runner account (vars.CI_RUNS_ON_LINUX), or GitHub-hosted
+#   ubuntu-latest while bamtk doesn't set it, like bamtk's other workflows. Neither holds a push credential. It runs everything except the push, so a change is exercised before it merges. A fork's pull
 #   request never runs here.
 #
 # The run's exit code is the job's: failing tests show red, and their result is still recorded.
@@ -87,10 +87,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Install ReportGenerator
+      - name: Install the coverage tools
         if: steps.seen.outputs.recorded != 'true'
-        # Into the job's temp folder, not the account's global tools, so nothing outlives the job.
+        # dotnet-coverage (bamtest --coverage calls it by name) and ReportGenerator, into the job's temp folder rather
+        # than the account's global tools, so nothing outlives the job.
         run: |
+          dotnet tool install dotnet-coverage --version 18.12.0 --tool-path "$RUNNER_TEMP/tools"
           dotnet tool install dotnet-reportgenerator-globaltool --version 5.6.4 --tool-path "$RUNNER_TEMP/tools"
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
 
