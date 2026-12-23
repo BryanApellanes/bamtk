@@ -42,7 +42,11 @@ on:
       - '.github/workflows/test-results.yml'
       - '.github/scripts/init_referenced_submodules.py'
       - 'scripts/test-results/**'
+      - 'scripts/test-run-dir.sh'
+      - 'scripts/check-build-output.sh'
       - 'run-tests.sh'
+      - 'bamtk.sln'
+      - '.gitmodules'
 
 permissions:
   contents: read
@@ -58,10 +62,15 @@ env:
 
 jobs:
   record:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Publishing events only on bamtk (the guard enforces this too); pull requests only from this repo, never a fork.
+    if: >-
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/bamtk') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     # A pull request never lands on the publish runner. No fallback to a hosted runner for the publishing events:
     # without the variable the job doesn't start, rather than running somewhere without the guard.
-    runs-on: ${{ github.event_name == 'pull_request' && fromJSON(vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') || fromJSON(vars.CI_RUNS_ON_PUBLISH) }}
+    # The variable is chosen first and parsed once, so an empty or falsy CI_RUNS_ON_LINUX can't fall through to the
+    # publish runner.
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && (vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') || vars.CI_RUNS_ON_PUBLISH) }}
     timeout-minutes: 90
     steps:
       - name: Keep temp files in this job's temp folder
@@ -106,8 +115,10 @@ jobs:
 
       - name: Fail when the tests failed
         if: steps.run.outcome == 'success' && steps.run.outputs.code != '0'
+        env:
+          CODE: ${{ steps.run.outputs.code }}
         run: |
-          echo "::error::the test run exited ${{ steps.run.outputs.code }}; see summary.txt in the result"
+          echo "::error::the test run exited $CODE; see summary.txt in the result"
           exit 1
 
   report:

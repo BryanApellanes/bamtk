@@ -55,7 +55,7 @@ printf 'building\nTest Summary: 10 passed, 1 failed, 2 skipped\nTest Summary: 5 
 printf 'a.csproj\tbambot is private\n' >"$tmp/sk"
 bash "$here/record.sh" "$tmp/run" "$tmp/log" 3 "$tmp/sk" "$tmp/d1" >/dev/null 2>&1
 check "record.sh exits 0 for a failing run" $?
-[ "$(cat "$tmp/d1/summary.txt")" = "$(printf 'Test Summary: 10 passed, 1 failed, 2 skipped\nTest Summary: 5 passed, 0 failed, 0 skipped\nexit 3')" ]
+[ "$(cat "$tmp/d1/summary.txt")" = "$(printf 'Test Summary: 10 passed, 1 failed, 2 skipped\nTest Summary: 5 passed, 0 failed, 0 skipped\nexit 3\nleft out 1 project(s); see skipped.txt')" ]
 check "summary.txt has every Test Summary line and the exit code" $?
 [ "$(gzip -dc "$tmp/d1/console.log.gz")" = "$(cat "$tmp/log")" ] && [ "$(gzip -dc "$tmp/d1/coverage.cobertura.xml.gz")" = '<coverage line-rate="0.5"/>' ]
 check "the log and the Cobertura are kept gzipped" $?
@@ -63,7 +63,7 @@ cmp -s "$tmp/sk" "$tmp/d1/skipped.txt" && grep -q '^event local$' "$tmp/d1/run.t
 check "skipped.txt and run.txt are written, and no HTML" $?
 mkdir -p "$tmp/run2"; printf 'crash\n' >"$tmp/log2"
 bash "$here/record.sh" "$tmp/run2" "$tmp/log2" 134 "$tmp/sk" "$tmp/d2" >/dev/null 2>&1 \
-  && [ "$(cat "$tmp/d2/summary.txt")" = "$(printf 'no Test Summary line\nexit 134')" ] && [ ! -e "$tmp/d2/coverage.cobertura.xml.gz" ]
+  && [ "$(cat "$tmp/d2/summary.txt")" = "$(printf 'no Test Summary line\nexit 134\nleft out 1 project(s); see skipped.txt')" ] && [ ! -e "$tmp/d2/coverage.cobertura.xml.gz" ]
 check "a crash with no summary and no coverage is still recorded" $?
 bash "$here/record.sh" "$tmp/run" "$tmp/log" abc "$tmp/sk" "$tmp/d3" >/dev/null 2>&1; [ $? -ne 0 ]
 check "a non-numeric exit code is refused" $?
@@ -78,7 +78,7 @@ check "exists says no for an unrecorded commit" $?
 bash "$here/push.sh" push "$tmp/d1" bamtk abc123 >/dev/null 2>&1
 check "push records a folder" $?
 bash "$here/push.sh" exists bamtk abc123; check "exists says yes once recorded" $?
-[ "$(git -C "$tmp/remote.git" show main:bamtk/abc123/summary.txt | tail -1)" = "exit 3" ] && [ "$(git -C "$tmp/remote.git" show main:README.md)" = readme ]
+[ "$(git -C "$tmp/remote.git" show main:bamtk/abc123/summary.txt | sed -n 3p)" = "exit 3" ] && [ "$(git -C "$tmp/remote.git" show main:README.md)" = readme ]
 check "the folder lands at <folder>/<commit>/ and other files stay" $?
 before=$(git -C "$tmp/remote.git" rev-parse main)
 out=$(bash "$here/push.sh" push "$tmp/d2" bamtk abc123 2>&1); [ "$before" = "$(git -C "$tmp/remote.git" rev-parse main)" ] && [[ "$out" == *"already recorded"* ]]
@@ -87,6 +87,8 @@ bash "$here/push.sh" push "$tmp/d2" bamtk def456 >/dev/null 2>&1 && [ -n "$(git 
 check "a second commit adds a folder beside the first" $?
 bash "$here/push.sh" push "$tmp/d1" bamtk '../x' >/dev/null 2>&1; [ $? -eq 2 ]
 check "a commit name with a path in it is refused" $?
+rc=0; for bad in .git -rf .hidden; do bash "$here/push.sh" push "$tmp/d1" bamtk "$bad" >/dev/null 2>&1; [ $? -eq 2 ] || rc=1; done
+check "names starting with . or - are refused" $rc
 export TEST_RESULTS_RETRY_DELAY=0
 printf '#!/bin/sh\nf="%s/rejected-once"\n[ -f "$f" ] && exit 0\n: >"$f"; echo "rejecting once" >&2; exit 1\n' "$tmp" >"$tmp/remote.git/hooks/pre-receive"
 chmod +x "$tmp/remote.git/hooks/pre-receive"

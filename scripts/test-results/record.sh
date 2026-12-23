@@ -2,7 +2,7 @@
 # Collects one test run into a result folder for the test-results repo (bamtk#306).
 #   record.sh <run-dir> <console-log> <exit-code> <skipped-file> <dest>
 # <dest> gets:
-#   summary.txt         every "Test Summary" line from the log, then "exit <code>"
+#   summary.txt         every "Test Summary" line from the log, then "exit <code>" and how many projects were left out
 #   console.log.gz      the whole console output
 #   coverage.cobertura.xml.gz, coverage.md   when the run wrote Cobertura (coverage.md needs reportgenerator on PATH)
 #   skipped.txt         projects left out of the run and why (copied from <skipped-file>; empty means none)
@@ -15,7 +15,11 @@ log="${2:?}"; code="${3:?}"; skipped="${4:?}"; dest="${5:?}"
 [[ "$code" =~ ^[0-9]+$ ]] || { echo "exit code must be a number: $code" >&2; exit 2; }
 [ -f "$log" ] || { echo "no console log $log" >&2; exit 1; }
 mkdir -p "$dest"
-{ grep -oE 'Test Summary: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped' "$log" || echo "no Test Summary line"; echo "exit $code"; } >"$dest/summary.txt"
+{
+    grep -oE 'Test Summary: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped' "$log" || echo "no Test Summary line"
+    echo "exit $code"
+    echo "left out $(grep -c . "$skipped" || true) project(s); see skipped.txt"
+} >"$dest/summary.txt"
 gzip -9nc "$log" >"$dest/console.log.gz"
 cp "$skipped" "$dest/skipped.txt"
 cobertura=$(find "$run_dir" -maxdepth 1 -name '*.cobertura.xml' -type f 2>/dev/null | head -1)
