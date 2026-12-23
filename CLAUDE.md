@@ -74,7 +74,7 @@ dotnet build submodules/bam.base/bam.base/bam.base.csproj
   ```bash
   ./run-tests.sh            # defaults to the unit-test switch (--ut / /ut)
   ```
-  The script builds `bamtest`, builds each test project into `obj/test-run/build/<project>` inside the checkout, runs tests, emits Cobertura XML, and generates an HTML report via `reportgenerator`. Reports are rooted at `~/.bam/test/runs/{git-short-sha}/` (`coverage-report/index.html`). That folder is still shared by every checkout at the same commit, and a run deletes it when it starts; bamtk#370 tracks giving each checkout its own.
+  The script builds `bamtest`, builds each test project into `obj/test-run/build/<project>` inside the checkout, runs tests, emits Cobertura XML, and generates an HTML report via `reportgenerator`. Reports, coverage and test databases go to `~/.bam/test/runs/<short sha>-<checkout id>/` (`coverage-report/index.html`), where the checkout id is 8 hex digits derived from the checkout's path, so two checkouts at the same commit keep separate runs (bamtk#370). A `checkout` file in the folder names the path. `bash scripts/test-run-dir.sh` prints this checkout's folder. A run deletes its own folder when it starts.
 - **Argument style:** switches use Windows style (`/switch:value`) on Windows and POSIX style (`--switch=value`) elsewhere; override with `BAM_ARG_STYLE=Windows|Posix`. `run-tests.sh` sets `MSYS_NO_PATHCONV=1` to stop Git Bash mangling `/switch` paths.
 - **Baseline first:** establish a passing/failing baseline from the `bamtk` branch before changing code; some tests may be flaky and fail for reasons unrelated to a given change.
 
@@ -169,5 +169,5 @@ Handlebars templates live under `bam.generators/` (e.g. `Class.hbs`, `Dto.hbs`, 
 
 - **`submodules/legacy/`** holds legacy code — avoid modifying unless explicitly asked.
 - **Custom stack everywhere:** reach for `ServiceRegistry`, `bamtest`, and the built-in data/server libraries before introducing an external dependency; matching the existing pattern is the priority.
-- **Build artifacts live in each project's `bin/`/`obj/`.** Test reports and coverage still go under `~/.bam/test/runs/` (shared per commit, bamtk#370), and installed tools under `~/.bam/tools/`.
+- **Build artifacts live in each project's `bin/`/`obj/`.** Test reports and coverage go under `~/.bam/test/runs/<short sha>-<checkout id>/`, one folder per checkout and commit (bamtk#370), and installed tools under `~/.bam/tools/`.
 - When making design decisions or bug fixes, reference the entire codebase (all 44 submodules) and the relevant entry-point READMEs for context.
