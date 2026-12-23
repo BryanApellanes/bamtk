@@ -398,3 +398,6 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# test-results.yml writes this copy of bamtk.sln (bamtk#306)
+bamtk.public.sln

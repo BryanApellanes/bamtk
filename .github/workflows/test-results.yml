@@ -1,0 +1,115 @@
+name: test-results
+
+# Keeps a record of every bamtk test run in the private BryanApellanes/test-results repo, one folder per commit at
+# bamtk/<commit>/, instead of Actions artifacts (the account's artifact quota is full, bamtk#304). bamtk#306, part of
+# threeheadz-tracker#69 (admin pages: Test status links to these folders).
+#
+# Each folder holds summary.txt, console.log.gz, gzipped Cobertura, ReportGenerator's Markdown summary, skipped.txt
+# and run.txt (scripts/test-results/record.sh). The bam-test-run/1 JSON joins them when bamtest#10 lands. Framework
+# HTML is never committed.
+#
+# The run is run-tests.sh on a copy of bamtk.sln without the projects that are in, or reference, a private submodule
+# (bambot, bam.openapi, bake, bamid): this job holds no GitHub credential that could fetch them. skipped.txt lists
+# each project left out and why.
+#
+# Where it runs:
+# - push to bamtk, the nightly schedule and manual dispatch: the publish runner (vars.CI_RUNS_ON_PUBLISH, the
+#   beelink's ghpublish account). Its job guard (/usr/local/lib/ci-publish-guard.sh) allows only this file, on branch
+#   bamtk, for those three events. It writes with a deploy key that can push to test-results and nothing else; the
+#   key's private half sits on that account's disk and is never a GitHub secret. Nightly skips a commit already
+#   recorded.
+# - pull_request (changes to this job's own files): the shared runner account (vars.CI_RUNS_ON_LINUX), which holds no
+#   push credential. It runs everything except the push, so a change is exercised before it merges. A fork's pull
+#   request never runs here.
+#
+# The run's exit code is the job's: failing tests show red, and their result is still recorded.
+
+on:
+  push:
+    branches: [bamtk]
+  schedule:
+    - cron: '41 8 * * *'   # 08:41 UTC daily, off the top of the hour
+  workflow_dispatch:
+  pull_request:
+    branches: [bamtk]
+    paths:
+      - '.github/workflows/test-results.yml'
+      - '.github/scripts/init_referenced_submodules.py'
+      - 'scripts/test-results/**'
+      - 'run-tests.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per commit at a time, so a nightly run and the push run of the same commit don't race to record it.
+  group: test-results-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  record:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # A pull request never lands on the publish runner. No fallback to a hosted runner for the publishing events:
+    # without the variable the job doesn't start, rather than running somewhere without the guard.
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON(vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') || fromJSON(vars.CI_RUNS_ON_PUBLISH) }}
+    timeout-minutes: 90
+    env:
+      TMPDIR: ${{ runner.temp }}
+      RESULT: ${{ runner.temp }}/result
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Test the recording scripts
+        run: bash scripts/test-results/test-results.test.sh
+
+      - name: Skip a commit already recorded
+        id: seen
+        if: github.event_name == 'schedule'
+        run: |
+          if TEST_RESULTS_KEY="$HOME/.ssh/test-results-deploy" bash scripts/test-results/push.sh exists bamtk "$GITHUB_SHA"; then
+            echo "bamtk/$GITHUB_SHA is already recorded"
+            echo "recorded=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up .NET 10
+        if: steps.seen.outputs.recorded != 'true'
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install ReportGenerator
+        if: steps.seen.outputs.recorded != 'true'
+        # Into the job's temp folder, not the account's global tools, so nothing outlives the job.
+        run: |
+          dotnet tool install dotnet-reportgenerator-globaltool --version 5.6.4 --tool-path "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+
+      - name: Run the tests
+        id: run
+        if: steps.seen.outputs.recorded != 'true'
+        run: |
+          code=0
+          bash scripts/test-results/run.sh "$RESULT" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "### bamtk test run" >> "$GITHUB_STEP_SUMMARY"
+          [ -f "$RESULT/summary.txt" ] && sed 's/^/    /' "$RESULT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$RESULT" 2>/dev/null || echo "no result folder"
+
+      - name: Record the run in test-results
+        if: github.event_name != 'pull_request' && !cancelled() && steps.run.outcome == 'success'
+        run: |
+          [ -d "$RESULT" ] || { echo "::error::the run wrote no result folder"; exit 1; }
+          TEST_RESULTS_KEY="$HOME/.ssh/test-results-deploy" bash scripts/test-results/push.sh push "$RESULT" bamtk "$GITHUB_SHA"
+
+      - name: Fail when the tests failed
+        if: steps.run.outcome == 'success' && steps.run.outputs.code != '0'
+        run: |
+          echo "::error::the test run exited ${{ steps.run.outputs.code }}; see summary.txt in the result"
+          exit 1
