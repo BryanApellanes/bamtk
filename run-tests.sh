@@ -3,7 +3,10 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BAMTEST_PROJECT="$SCRIPT_DIR/submodules/bamtest/bamtest/bamtest.csproj"
-SOLUTION="$SCRIPT_DIR/bamtk.sln"
+# BAMTK_TEST_SOLUTION runs a solution other than bamtk.sln, such as test-results.yml's copy without the projects in
+# private submodules (bamtk#306). Its project paths must be relative to this folder, as bamtk.sln's are. Such a checkout
+# initializes only some submodules, so the build-output check allows the rest to be missing.
+SOLUTION="${BAMTK_TEST_SOLUTION:-$SCRIPT_DIR/bamtk.sln}"
 
 # Each run's reports, coverage and test databases go to ~/.bam/test/runs/<short sha>-<checkout id>/, so two checkouts at
 # the same commit no longer delete and overwrite each other's run (bamtk#370). scripts/test-run-dir.sh names the folder.
@@ -60,7 +63,11 @@ mkdir -p "$RUN_DIR" "$ASSEMBLY_DIR"
 (cd "$SCRIPT_DIR" && pwd -P) > "$RUN_DIR/checkout"
 
 # Every project must build inside this checkout; a shared output folder lets other checkouts' builds leak in (bamtk#330).
-bash "$SCRIPT_DIR/scripts/check-build-output.sh"
+if [ -n "${BAMTK_TEST_SOLUTION:-}" ]; then
+    bash "$SCRIPT_DIR/scripts/check-build-output.sh" --allow-partial
+else
+    bash "$SCRIPT_DIR/scripts/check-build-output.sh"
+fi
 
 # Build bamtest
 echo "Building bamtest..."

@@ -1,0 +1,141 @@
+name: test-results
+
+# Keeps a record of every bamtk test run in the private BryanApellanes/test-results repo, one folder per commit at
+# bamtk/<commit>/, instead of Actions artifacts (the account's artifact quota is full, bamtk#304). bamtk#306, part of
+# threeheadz-tracker#69 (admin pages: Test status links to these folders).
+#
+# Each folder holds summary.txt, console.log.gz, gzipped Cobertura, ReportGenerator's Markdown summary, skipped.txt
+# and run.txt (scripts/test-results/record.sh). The bam-test-run/1 JSON joins them when bamtest#10 lands. Framework
+# HTML is never committed.
+#
+# The run is run-tests.sh on a copy of bamtk.sln without the projects that are in, or reference, a private submodule
+# (bambot, bam.openapi, bake, bamid): this job holds no GitHub credential that could fetch them. skipped.txt lists
+# each project left out and why.
+#
+# The build and the tests run in a rootless podman container from a .NET SDK image pinned by digest, which mounts only
+# the checkout and a scratch folder in the job's temp folder (HOME, NuGet, tools and test runs all live there). Test
+# code and the packages it loads never see the runner account's home: its ssh keys, the deploy key, or the other
+# publish runners that account hosts. Fetching submodules and pushing the result happen on the host, without the
+# account's git config. Nothing installs to the account.
+#
+# Where it runs:
+# - push to bamtk, the nightly schedule and manual dispatch: the publish runner (vars.CI_RUNS_ON_PUBLISH, the
+#   beelink's ghpublish account). Its job guard (/usr/local/lib/ci-publish-guard.sh) allows only this file, on branch
+#   bamtk, for those three events. It writes with a deploy key that can push to test-results and nothing else; the
+#   key's private half sits on that account's disk and is never a GitHub secret; only the push step, on the host, reads
+#   it. Nightly skips a commit already recorded, and a nightly failure opens a `ci-failure` issue (report job).
+# - pull_request (changes to this job's own files): the shared runner account (vars.CI_RUNS_ON_LINUX), or GitHub-hosted
+#   ubuntu-latest while bamtk doesn't set it, like bamtk's other workflows. Neither holds a push credential. It runs everything except the push, so a change is exercised before it merges. A fork's pull
+#   request never runs here.
+#
+# The run's exit code is the job's: failing tests show red, and their result is still recorded.
+
+on:
+  push:
+    branches: [bamtk]
+  schedule:
+    - cron: '41 8 * * *'   # 08:41 UTC daily, off the top of the hour
+  workflow_dispatch:
+  pull_request:
+    branches: [bamtk]
+    paths:
+      - '.github/workflows/test-results.yml'
+      - '.github/scripts/init_referenced_submodules.py'
+      - 'scripts/test-results/**'
+      - 'scripts/test-run-dir.sh'
+      - 'scripts/check-build-output.sh'
+      - 'run-tests.sh'
+      - 'bamtk.sln'
+      - '.gitmodules'
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per commit at a time, so a nightly run and the push run of the same commit don't race to record it.
+  group: test-results-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  record:
+    # Publishing events only on bamtk (the guard enforces this too); pull requests only from this repo, never a fork.
+    if: >-
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/bamtk') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    # A pull request never lands on the publish runner. No fallback to a hosted runner for the publishing events:
+    # without the variable the job doesn't start, rather than running somewhere without the guard.
+    # The variable is chosen first and parsed once, so an empty or falsy CI_RUNS_ON_LINUX can't fall through to the
+    # publish runner.
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && (vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') || vars.CI_RUNS_ON_PUBLISH) }}
+    timeout-minutes: 90
+    steps:
+      - name: Keep temp files in this job's temp folder
+        # The runner context isn't available in a job-level env, so set these here.
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "RESULT=$RUNNER_TEMP/result" >> "$GITHUB_ENV"
+          echo "BAMTK_TEST_CONTAINER=bamtk-test-results-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Test the recording scripts
+        run: bash scripts/test-results/test-results.test.sh
+
+      - name: Skip a commit already recorded
+        id: seen
+        if: github.event_name == 'schedule'
+        run: |
+          if TEST_RESULTS_KEY="$HOME/.ssh/test-results-deploy" bash scripts/test-results/push.sh exists bamtk "$GITHUB_SHA"; then
+            echo "bamtk/$GITHUB_SHA is already recorded"
+            echo "recorded=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run the tests
+        id: run
+        if: steps.seen.outputs.recorded != 'true'
+        run: |
+          code=0
+          bash scripts/test-results/run.sh "$RESULT" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "### bamtk test run" >> "$GITHUB_STEP_SUMMARY"
+          [ -f "$RESULT/summary.txt" ] && sed 's/^/    /' "$RESULT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$RESULT" 2>/dev/null || echo "no result folder"
+
+      - name: Record the run in test-results
+        if: github.event_name != 'pull_request' && !cancelled() && steps.run.outcome == 'success'
+        run: |
+          [ -d "$RESULT" ] || { echo "::error::the run wrote no result folder"; exit 1; }
+          TEST_RESULTS_KEY="$HOME/.ssh/test-results-deploy" bash scripts/test-results/push.sh push "$RESULT" bamtk "$GITHUB_SHA"
+
+      - name: Fail when the tests failed
+        if: steps.run.outcome == 'success' && steps.run.outputs.code != '0'
+        env:
+          CODE: ${{ steps.run.outputs.code }}
+        run: |
+          echo "::error::the test run exited $CODE; see summary.txt in the result"
+          exit 1
+
+      - name: Remove the test container if it outlived the step
+        # run.sh removes it on exit and podman's --timeout kills it, but a cancelled job can stop run.sh first.
+        if: always()
+        run: podman rm -f -i "$BAMTK_TEST_CONTAINER" >/dev/null 2>&1 || true
+
+  report:
+    # A nightly run that fails opens (or updates) one `ci-failure` issue, and the next clean one closes it
+    # (bamtk#168).
+    needs: [record]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    uses: ./.github/workflows/report-ci-failure.yml
+    with:
+      results: ${{ join(needs.*.result, ' ') }}
