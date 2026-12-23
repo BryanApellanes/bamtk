@@ -57,10 +57,13 @@ jobs:
     # without the variable the job doesn't start, rather than running somewhere without the guard.
     runs-on: ${{ github.event_name == 'pull_request' && fromJSON(vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') || fromJSON(vars.CI_RUNS_ON_PUBLISH) }}
     timeout-minutes: 90
-    env:
-      TMPDIR: ${{ runner.temp }}
-      RESULT: ${{ runner.temp }}/result
     steps:
+      - name: Keep temp files in this job's temp folder
+        # The runner context isn't available in a job-level env, so set these here.
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "RESULT=$RUNNER_TEMP/result" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
