@@ -40,7 +40,11 @@ code=0
 log="$work/console.log"; [ -f "$log" ] || log="$work/container.log"
 # Test output must not issue workflow commands (bamtk#241).
 token="tail-$RANDOM$RANDOM$RANDOM"
-echo "::stop-commands::$token"; tail -40 "$log"; echo "::$token::"
+# Show the failing tests and each project's result line; when there are none (the run stopped early), the log's tail.
+echo "::stop-commands::$token"
+results=$({ grep -E -A3 '^Testing .* failed $' "$log" | head -60; grep -E '^ +\[(PASS|FAIL)\] |^ +Total: |^ +Result: ' "$log"; } | awk '!seen[$0]++' || true)
+if [ -n "$results" ]; then printf '%s\n' "$results"; else tail -40 "$log"; fi
+echo "::$token::"
 mkdir -p "$dest"
 if [ -f "$work/result/summary.txt" ]; then
     cp -R "$work/result"/. "$dest"/
