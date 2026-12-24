@@ -10,6 +10,7 @@ on:
       - .github/workflows/framework-test.yml
       - .github/workflows/framework-test-selftest.yml
       - .github/scripts/sibling_layout.py
+      - .github/scripts/sibling_layout_test.py
       - .github/scripts/report_failures.sh
       - scripts/check-build-output.sh
   workflow_dispatch:
@@ -22,11 +23,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: [bam.base, bam.encryption]
+        # bam.useraccounts writes its references as $(BamFrameworkRoot)<lib>\... (bamtk#444).
+        repo: [bam.base, bam.encryption, bam.useraccounts]
     uses: ./.github/workflows/framework-test.yml
     with:
       repo: ${{ matrix.repo }}
       scripts-ref: ${{ github.sha }}
+
+  sibling-layout:
+    # Pins sibling_layout.py's reference parsing offline: ..\..\ references, $(BamFrameworkRoot) references, and an
+    # unknown property refused by name (bamtk#444).
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Unit-test the reference parsing
+        run: python3 .github/scripts/sibling_layout_test.py
 
   report-failures:
     # Pins report_failures.sh against a fixture log (bamtk#239, bamtk#241): it names bam.test's "Failed: " lines and
