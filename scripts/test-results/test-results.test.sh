@@ -142,6 +142,7 @@ case "$STUB_MODE" in
   never) echo "Error: image not known" >&2; exit 125 ;;
   midrun) printf 'Starting: X.Y\nTesting when a crash happens failed \n\tbecause it crashed\n' >"$w/console.log"; exit 137 ;;
   links) mkdir -p "$w/result"; ln -s /etc/hostname "$w/result/summary.txt"; ln -s /etc/hostname "$w/console.log"; exit 0 ;;
+  norecord) mkdir -p "$w/result"; printf 'Test Summary: 3 passed, 0 failed, 0 skipped\nexit 0\n' >"$w/result/summary.txt"; exit 0 ;;
   partlink) mkdir -p "$w/result"; printf 'Test Summary: 3 passed, 0 failed, 0 skipped\nexit 0\n' >"$w/result/summary.txt"
             ln -s /etc/hostname "$w/result/coverage.md"; printf 'evil\n' >"$w/result/extra.sh"; printf 'x\n' >"$w/skipped.txt"
             printf '{"Schema":"bam-test-run/1"}\n' >"$w/result/bam-test-run.json"; exit 0 ;;
@@ -173,8 +174,11 @@ runfake partlink
 check "only the expected regular files are copied, and skipped.txt is the host's own" $?
 grep -q '"bam-test-run/1"' "$tmp/rf-partlink/bam-test-run.json"
 check "the container's bam-test-run.json is copied back" $?
-runfake never; grep -q 'this folder has no test run record' <<<"$out"; [ $? -ne 0 ]
-check "no record warning when the container never recorded (record.sh's fallback path)" $?
+runfake norecord
+[ $rc -eq 0 ] && [ -f "$tmp/rf-norecord/summary.txt" ] && [ ! -e "$tmp/rf-norecord/bam-test-run.json" ] && grep -q '::warning::the run left no bam-test-run.json; this folder has no test run record' <<<"$out"
+check "a run that recorded a summary but no bam-test-run.json warns, and still exits 0" $?
+runfake partlink; ! grep -q 'this folder has no test run record' <<<"$out"
+check "no record warning when the record came back" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
