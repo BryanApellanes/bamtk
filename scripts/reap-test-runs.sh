@@ -84,8 +84,9 @@ if [ "${#live[@]}" -gt 0 ]; then
         if [ "$id" != "$previous" ]; then
             previous="$id"; seen=0
             # The full HEAD; empty (so nothing counts as current, and only --keep applies) if git can't read it.
-            # Inherited GIT_DIR/GIT_WORK_TREE (a hook) would point git at the wrong repository.
-            head="$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$named" rev-parse HEAD 2>/dev/null || true)"
+            # Inherited GIT_DIR/GIT_WORK_TREE (a hook) would point git at the wrong repository. cd rather than git -C:
+            # under Git Bash with MSYS_NO_PATHCONV=1, a /c/... path handed to native git.exe isn't translated.
+            head="$(cd -- "$named" 2>/dev/null && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git rev-parse HEAD 2>/dev/null || true)"
         fi
         seen=$((seen + 1))
         [ "$seen" -gt "$keep" ] || continue

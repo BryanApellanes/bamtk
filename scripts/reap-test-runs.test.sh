@@ -112,6 +112,11 @@ GIT_DIR="$tmp/no-such-git-dir" bash "$subject" --keep 1 --dry-run --root "$tmp/r
   && ! grep -q "would remove $headsha-abcdef01" "$tmp/gitdir"
 check "an inherited GIT_DIR doesn't hide the checkout's current HEAD" $?
 
+# Git Bash with MSYS_NO_PATHCONV=1 exported must still find the checkout's current HEAD.
+MSYS_NO_PATHCONV=1 bash "$subject" --keep 1 --dry-run --root "$tmp/runs" >"$tmp/nopathconv" 2>&1 \
+  && ! grep -q "would remove $headsha-abcdef01" "$tmp/nopathconv"
+check "MSYS_NO_PATHCONV=1 doesn't hide the checkout's current HEAD" $?
+
 setup
 bash "$subject" --days x --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ] && [ -d "$tmp/runs/cccccccc" ]
 check "refuses a --days that isn't a whole number" $?
