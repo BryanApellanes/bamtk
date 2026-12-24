@@ -4,9 +4,9 @@ name: test-results
 # bamtk/<commit>/, instead of Actions artifacts (the account's artifact quota is full, bamtk#304). bamtk#306, part of
 # threeheadz-tracker#69 (admin pages: Test status links to these folders).
 #
-# Each folder holds summary.txt, console.log.gz, gzipped Cobertura, ReportGenerator's Markdown summary, skipped.txt
-# and run.txt (scripts/test-results/record.sh). The bam-test-run/1 JSON joins them when bamtest#10 lands. Framework
-# HTML is never committed.
+# Each folder holds summary.txt, console.log.gz, gzipped Cobertura, ReportGenerator's Markdown summary, skipped.txt,
+# run.txt and bamtest's bam-test-run/1 JSON record, bam-test-run.json (scripts/test-results/record.sh; bamtest#10).
+# Framework HTML is never committed.
 #
 # The run is run-tests.sh on a copy of bamtk.sln without the projects that are in, or reference, a private submodule
 # (bambot, bam.openapi, bake, bamid): this job holds no GitHub credential that could fetch them. skipped.txt lists

@@ -6,6 +6,7 @@
 #   console.log.gz      the whole console output
 #   coverage.cobertura.xml.gz, coverage.md   when the run wrote Cobertura (coverage.md needs reportgenerator on PATH)
 #   skipped.txt         projects left out of the run and why (copied from <skipped-file>; empty means none)
+#   bam-test-run.json   bamtest's bam-test-run/1 record (bamtest#10), when the run wrote one into <run-dir>
 #   run.txt             commit, framework repo, time, and the Actions run that made it
 # Framework HTML is never written here (it isn't kept in git). Exits 0 whenever the folder was written, whatever the run's
 # result; a failing run is still a result worth keeping.
@@ -37,6 +38,9 @@ if [ -n "$cobertura" ]; then
         rm -rf "$md"
     fi
 fi
+# bamtest writes the record only when BAMTK_TEST_RECORD is set and the run got that far; keep it when it's a regular file.
+record="$run_dir/bam-test-run.json"
+if [ -f "$record" ] && [ ! -L "$record" ]; then cp -- "$record" "$dest/bam-test-run.json"; fi
 {
     echo "commit ${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
     echo "repo ${GITHUB_REPOSITORY:-unknown}"

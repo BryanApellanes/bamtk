@@ -122,12 +122,23 @@ echo "Running tests ($ARG_STYLE style) from $ASSEMBLY_DIR..."
 echo "Run directory: $RUN_DIR"
 pushd "$RUN_DIR" > /dev/null
 
+# BAMTK_TEST_RECORD (any non-empty value) has bamtest write the run's bam-test-run/1 JSON record (bamtest#10) to
+# RUN_DIR/bam-test-run.json, beside the coverage it lists. Repo and commit come from GITHUB_REPOSITORY and GITHUB_SHA
+# when set, otherwise from this checkout's git.
+RECORD_ARGS=()
+if [ -n "${BAMTK_TEST_RECORD:-}" ]; then
+    RECORD_ARGS+=("${PREFIX}record${SEP}$(to_native "$RUN_DIR/bam-test-run.json")")
+    [ -n "${GITHUB_REPOSITORY:-}" ] && RECORD_ARGS+=("${PREFIX}record-repo${SEP}$GITHUB_REPOSITORY")
+    [ -n "${GITHUB_SHA:-}" ] && RECORD_ARGS+=("${PREFIX}record-commit${SEP}$GITHUB_SHA")
+fi
+
 "$BAMTEST" \
     "$TEST_SWITCH" \
     "${PREFIX}assemblyDir${SEP}$(to_native "$ASSEMBLY_DIR")" \
     "${PREFIX}coverage" \
     "${PREFIX}coverage-output${SEP}$(to_native "$COVERAGE_XML")" \
-    "${PREFIX}coverage-format${SEP}cobertura"
+    "${PREFIX}coverage-format${SEP}cobertura" \
+    ${RECORD_ARGS[@]+"${RECORD_ARGS[@]}"}
 
 popd > /dev/null
 
