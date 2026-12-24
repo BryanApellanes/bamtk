@@ -67,6 +67,13 @@ bash "$here/record.sh" "$tmp/run2" "$tmp/log2" 134 "$tmp/sk" "$tmp/d2" >/dev/nul
 check "a crash with no summary and no coverage is still recorded" $?
 bash "$here/record.sh" "$tmp/no-such-run" "$tmp/log2" 125 "$tmp/sk" "$tmp/d4" >/dev/null 2>&1 && [ -f "$tmp/d4/run.txt" ]
 check "a run folder that doesn't exist is still recorded, with run.txt" $?
+mkdir -p "$tmp/run7"; printf '<coverage project="a"/>\n' >"$tmp/run7/a.tests.coverage.cobertura.xml"
+printf '<coverage merged="yes"/>\n' >"$tmp/run7/bamtk.coverage.cobertura.xml"; printf '<coverage project="z"/>\n' >"$tmp/run7/z.tests.coverage.cobertura.xml"
+bash "$here/record.sh" "$tmp/run7" "$tmp/log" 0 "$tmp/sk" "$tmp/d7" >/dev/null 2>&1 && [ "$(gzip -dc "$tmp/d7/coverage.cobertura.xml.gz")" = '<coverage merged="yes"/>' ]
+check "the merged bamtk.coverage.cobertura.xml is kept, not a per-project file beside it" $?
+mkdir -p "$tmp/run8"; printf '<coverage project="b"/>\n' >"$tmp/run8/b.tests.coverage.cobertura.xml"; printf '<coverage project="a"/>\n' >"$tmp/run8/a.tests.coverage.cobertura.xml"
+out=$(bash "$here/record.sh" "$tmp/run8" "$tmp/log" 0 "$tmp/sk" "$tmp/d8" 2>&1) && [ "$(gzip -dc "$tmp/d8/coverage.cobertura.xml.gz")" = '<coverage project="a"/>' ] && [[ "$out" == *"no merged bamtk.coverage.cobertura.xml"* ]]
+check "without a merged file, the first in byte order is kept and the fallback is said" $?
 [ ! -e "$tmp/d1/bam-test-run.json" ] && [ ! -e "$tmp/d2/bam-test-run.json" ]
 check "no bam-test-run.json is written when the run left none" $?
 mkdir -p "$tmp/run5"; printf '{"Schema":"bam-test-run/1"}\n' >"$tmp/run5/bam-test-run.json"
@@ -166,6 +173,8 @@ runfake partlink
 check "only the expected regular files are copied, and skipped.txt is the host's own" $?
 grep -q '"bam-test-run/1"' "$tmp/rf-partlink/bam-test-run.json"
 check "the container's bam-test-run.json is copied back" $?
+runfake never; grep -q 'this folder has no test run record' <<<"$out"; [ $? -ne 0 ]
+check "no record warning when the container never recorded (record.sh's fallback path)" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

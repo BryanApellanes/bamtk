@@ -67,6 +67,8 @@ if [ -d "$work/result" ] && [ ! -L "$work/result" ] && regular "$work/result/sum
         elif [ -e "$work/result/$f" ] || [ -L "$work/result/$f" ]; then echo "::warning::left out $f: not a regular file"; fi
     done
     cp "$tmp/skipped.host.txt" "$dest/skipped.txt"
+    # bamtest logs a failed record write without failing the run; say so here, since the folder is kept for good.
+    [ -f "$dest/bam-test-run.json" ] || echo "::warning::the run left no bam-test-run.json; this folder has no test run record"
     echo "recorded $(head -1 "$dest/summary.txt") into $dest"
 else
     # The container stopped before recording (no image, a tool install failed, killed) or left something other than a
