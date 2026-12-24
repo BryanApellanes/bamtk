@@ -69,6 +69,54 @@ out=$(HOME="$tmp/up/runs/home" bash "$subject" --root "$tmp/up/runs" 2>&1); rc=$
 [ $rc -eq 2 ] && [ -d "$tmp/up/runs/1234567" ] && [[ "$out" == *"contains the home folder"* ]]
 check "refuses a runs folder that contains the home folder" $?
 
+# --keep (bamtk#437): a long-lived checkout with five run folders, its current HEAD's being the oldest.
+rm -rf "$tmp/runs" "$tmp/repo"; mkdir -p "$tmp/runs"
+git init -q "$tmp/repo" && git -C "$tmp/repo" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+repo="$(cd "$tmp/repo" && pwd -P)"; headsha="$(git -C "$repo" rev-parse --short=7 HEAD)"
+n=0
+for sha in "$headsha" 1111111 2222222 3333333 4444444; do
+    n=$((n + 1)); d="$tmp/runs/$sha-abcdef01"; mkdir "$d"; echo "$repo" >"$d/checkout"; touch -d "$((10 - n)) days ago" "$d/checkout"
+done
+for sha in 5555555 6666666; do d="$tmp/runs/$sha-12345678"; mkdir "$d"; echo "$repo" >"$d/checkout"; done
+out=$(bash "$subject" --root "$tmp/runs" 2>&1); rc=$?
+[ $rc -eq 0 ] && [ -d "$tmp/runs/$headsha-abcdef01" ] && [ ! -e "$tmp/runs/1111111-abcdef01" ] \
+  && [ -d "$tmp/runs/2222222-abcdef01" ] && [ -d "$tmp/runs/3333333-abcdef01" ] && [ -d "$tmp/runs/4444444-abcdef01" ] \
+  && [[ "$out" == *"removed 1111111-abcdef01 (checkout $repo has newer run folders; keeping 3)"* ]]
+check "keeps a live checkout's newest 3 run folders and its current HEAD's, and removes the rest" $?
+[ -d "$tmp/runs/5555555-12345678" ] && [ -d "$tmp/runs/6666666-12345678" ]
+check "counts each checkout id on its own" $?
+bash "$subject" --keep 1 --dry-run --root "$tmp/runs" >"$tmp/keep1" 2>&1 && [ -d "$tmp/runs/2222222-abcdef01" ] \
+  && grep -q 'would remove 2222222-abcdef01' "$tmp/keep1" && grep -q 'would remove 3333333-abcdef01' "$tmp/keep1" \
+  && ! grep -q "would remove $headsha-abcdef01" "$tmp/keep1" && ! grep -q 'would remove 4444444-abcdef01' "$tmp/keep1"
+check "--keep 1 keeps only the newest and the current HEAD's" $?
+bash "$subject" --keep 0 --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ]
+check "refuses --keep 0" $?
+
+# A tab in the root's path must not move a delete outside it: the path is rebuilt from the root, not parsed back.
+tabbed="$tmp/x"$'\t'"y"
+if mkdir -p "$tabbed/runs" "$tmp/x" 2>/dev/null; then
+    echo keep >"$tmp/x/sibling.txt"
+    for sha in 7777777 8888888 9999999 aaaaaab bbbbbbc; do
+        d="$tabbed/runs/$sha-fedcba98"; mkdir "$d"; echo "$repo" >"$d/checkout"
+    done
+    touch -d '5 days ago' "$tabbed/runs/7777777-fedcba98/checkout"
+    out=$(bash "$subject" --root "$tabbed/runs" 2>&1); rc=$?
+    [ $rc -eq 0 ] && [ -f "$tmp/x/sibling.txt" ] && [ ! -e "$tabbed/runs/7777777-fedcba98" ] && [ -d "$tabbed/runs/8888888-fedcba98" ]
+    check "a tab in the root's path removes only the right run folder and nothing beside the root" $?
+else
+    echo "skip a tab in the root's path (this file system refuses tabs in names)"
+fi
+
+# Inherited GIT_DIR (as in a hook) must not change which HEAD is read.
+GIT_DIR="$tmp/no-such-git-dir" bash "$subject" --keep 1 --dry-run --root "$tmp/runs" >"$tmp/gitdir" 2>&1 \
+  && ! grep -q "would remove $headsha-abcdef01" "$tmp/gitdir"
+check "an inherited GIT_DIR doesn't hide the checkout's current HEAD" $?
+
+# Git Bash with MSYS_NO_PATHCONV=1 exported must still find the checkout's current HEAD.
+MSYS_NO_PATHCONV=1 bash "$subject" --keep 1 --dry-run --root "$tmp/runs" >"$tmp/nopathconv" 2>&1 \
+  && ! grep -q "would remove $headsha-abcdef01" "$tmp/nopathconv"
+check "MSYS_NO_PATHCONV=1 doesn't hide the checkout's current HEAD" $?
+
 setup
 bash "$subject" --days x --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ] && [ -d "$tmp/runs/cccccccc" ]
 check "refuses a --days that isn't a whole number" $?
