@@ -53,6 +53,13 @@ to_native() {
     fi
 }
 
+# Remove other run folders whose checkout is gone, or that predate the checkout file and are older than 14 days
+# (bamtk#380). It never touches a folder whose checkout still exists, prints what it removed, and can't fail the run.
+# BAMTK_REAP_TEST_RUNS=0 skips it.
+if [ "${BAMTK_REAP_TEST_RUNS:-1}" != 0 ]; then
+    bash "$SCRIPT_DIR/scripts/reap-test-runs.sh" --root "$(dirname "$RUN_DIR")" || echo "warning: reaping old test run folders failed; continuing" >&2
+fi
+
 # Start each run from a clean slate. Stale artifacts left in a prior run's
 # directory — most importantly a DAO test SQLite database in an outdated/invalid
 # schema state — can cause spurious, non-deterministic test failures. Rotate the
