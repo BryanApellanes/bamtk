@@ -54,7 +54,8 @@ to_native() {
 }
 
 # Remove other run folders whose checkout is gone, or that predate the checkout file and are older than 14 days
-# (bamtk#380). It never touches a folder whose checkout still exists, prints what it removed, and can't fail the run.
+# (bamtk#380), and a live checkout's run folders beyond its newest 3, always keeping its current HEAD's (bamtk#437).
+# It prints what it removed and can't fail the run.
 # BAMTK_REAP_TEST_RUNS=0 skips it.
 if [ "${BAMTK_REAP_TEST_RUNS:-1}" != 0 ]; then
     bash "$SCRIPT_DIR/scripts/reap-test-runs.sh" --root "$(dirname "$RUN_DIR")" || echo "warning: reaping old test run folders failed; continuing" >&2

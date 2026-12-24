@@ -69,6 +69,29 @@ out=$(HOME="$tmp/up/runs/home" bash "$subject" --root "$tmp/up/runs" 2>&1); rc=$
 [ $rc -eq 2 ] && [ -d "$tmp/up/runs/1234567" ] && [[ "$out" == *"contains the home folder"* ]]
 check "refuses a runs folder that contains the home folder" $?
 
+# --keep (bamtk#437): a long-lived checkout with five run folders, its current HEAD's being the oldest.
+rm -rf "$tmp/runs" "$tmp/repo"; mkdir -p "$tmp/runs"
+git init -q "$tmp/repo" && git -C "$tmp/repo" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+repo="$(cd "$tmp/repo" && pwd -P)"; headsha="$(git -C "$repo" rev-parse --short=7 HEAD)"
+n=0
+for sha in "$headsha" 1111111 2222222 3333333 4444444; do
+    n=$((n + 1)); d="$tmp/runs/$sha-abcdef01"; mkdir "$d"; echo "$repo" >"$d/checkout"; touch -d "$((10 - n)) days ago" "$d/checkout"
+done
+for sha in 5555555 6666666; do d="$tmp/runs/$sha-12345678"; mkdir "$d"; echo "$repo" >"$d/checkout"; done
+out=$(bash "$subject" --root "$tmp/runs" 2>&1); rc=$?
+[ $rc -eq 0 ] && [ -d "$tmp/runs/$headsha-abcdef01" ] && [ ! -e "$tmp/runs/1111111-abcdef01" ] \
+  && [ -d "$tmp/runs/2222222-abcdef01" ] && [ -d "$tmp/runs/3333333-abcdef01" ] && [ -d "$tmp/runs/4444444-abcdef01" ] \
+  && [[ "$out" == *"removed 1111111-abcdef01 (checkout $repo has newer run folders; keeping 3)"* ]]
+check "keeps a live checkout's newest 3 run folders and its current HEAD's, and removes the rest" $?
+[ -d "$tmp/runs/5555555-12345678" ] && [ -d "$tmp/runs/6666666-12345678" ]
+check "counts each checkout id on its own" $?
+bash "$subject" --keep 1 --dry-run --root "$tmp/runs" >"$tmp/keep1" 2>&1 && [ -d "$tmp/runs/2222222-abcdef01" ] \
+  && grep -q 'would remove 2222222-abcdef01' "$tmp/keep1" && grep -q 'would remove 3333333-abcdef01' "$tmp/keep1" \
+  && ! grep -q "would remove $headsha-abcdef01" "$tmp/keep1" && ! grep -q 'would remove 4444444-abcdef01' "$tmp/keep1"
+check "--keep 1 keeps only the newest and the current HEAD's" $?
+bash "$subject" --keep 0 --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ]
+check "refuses --keep 0" $?
+
 setup
 bash "$subject" --days x --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ] && [ -d "$tmp/runs/cccccccc" ]
 check "refuses a --days that isn't a whole number" $?
