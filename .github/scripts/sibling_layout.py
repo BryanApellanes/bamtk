@@ -17,6 +17,12 @@ import sys
 
 OWNER_URL = "https://github.com/BryanApellanes/{}.git"
 REFERENCE = re.compile(r'<ProjectReference\s+Include="([^"]+)"')
+PROPERTY = re.compile(r"\$\(([^)]*)\)")
+# The framework root, in the layout this script builds, is the folder holding the checkout and its siblings. Repos that
+# write references as $(BamFrameworkRoot)<lib>\... resolve the property to that folder in their Directory.Build.props
+# once a sibling sits beside them (bam.useraccounts#48), so expanding it here gives the build the same paths
+# (bamtk#444).
+FRAMEWORK_ROOT = "BamFrameworkRoot"
 
 
 def run(*args, cwd=None):
@@ -34,11 +40,26 @@ def projects_in(directory):
                 yield os.path.join(root, name)
 
 
-def references_of(project):
+def resolve(include, directory, root):
+    """The absolute path a ProjectReference Include names, from the project's folder and the layout's root.
+
+    $(BamFrameworkRoot) becomes the root; any other MSBuild property can't be resolved here and stops the script by
+    name, rather than surfacing later as a path that "does not exist".
+    """
+    def expand(match):
+        if match.group(1) != FRAMEWORK_ROOT:
+            sys.exit(f"cannot resolve $({match.group(1)}) in ProjectReference {include}; "
+                     f"only $({FRAMEWORK_ROOT}) is understood (bamtk#444)")
+        return root + os.sep
+    expanded = PROPERTY.sub(expand, include).replace("\\", os.sep).replace("/", os.sep)
+    return os.path.normpath(os.path.join(directory, expanded))
+
+
+def references_of(project, root):
     with open(project, encoding="utf-8-sig") as file:
         text = file.read()
     directory = os.path.dirname(project)
-    return [os.path.normpath(os.path.join(directory, include.replace("\\", os.sep))) for include in REFERENCE.findall(text)]
+    return [resolve(include, directory, root) for include in REFERENCE.findall(text)]
 
 
 def main():
@@ -75,7 +96,7 @@ def main():
             print(f"{repo} @ {sha}")
         if not os.path.isfile(project):
             sys.exit(f"{relative} is referenced but does not exist at the pinned commit")
-        pending.extend(references_of(project))
+        pending.extend(references_of(project, parent))
 
 
 if __name__ == "__main__":
