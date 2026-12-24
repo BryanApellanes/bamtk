@@ -67,6 +67,25 @@ bash "$here/record.sh" "$tmp/run2" "$tmp/log2" 134 "$tmp/sk" "$tmp/d2" >/dev/nul
 check "a crash with no summary and no coverage is still recorded" $?
 bash "$here/record.sh" "$tmp/no-such-run" "$tmp/log2" 125 "$tmp/sk" "$tmp/d4" >/dev/null 2>&1 && [ -f "$tmp/d4/run.txt" ]
 check "a run folder that doesn't exist is still recorded, with run.txt" $?
+mkdir -p "$tmp/run7"; printf '<coverage project="a"/>\n' >"$tmp/run7/a.tests.coverage.cobertura.xml"
+printf '<coverage merged="yes"/>\n' >"$tmp/run7/bamtk.coverage.cobertura.xml"; printf '<coverage project="z"/>\n' >"$tmp/run7/z.tests.coverage.cobertura.xml"
+bash "$here/record.sh" "$tmp/run7" "$tmp/log" 0 "$tmp/sk" "$tmp/d7" >/dev/null 2>&1 && [ "$(gzip -dc "$tmp/d7/coverage.cobertura.xml.gz")" = '<coverage merged="yes"/>' ]
+check "the merged bamtk.coverage.cobertura.xml is kept, not a per-project file beside it" $?
+mkdir -p "$tmp/run8"; printf '<coverage project="b"/>\n' >"$tmp/run8/b.tests.coverage.cobertura.xml"; printf '<coverage project="a"/>\n' >"$tmp/run8/a.tests.coverage.cobertura.xml"
+out=$(bash "$here/record.sh" "$tmp/run8" "$tmp/log" 0 "$tmp/sk" "$tmp/d8" 2>&1) && [ "$(gzip -dc "$tmp/d8/coverage.cobertura.xml.gz")" = '<coverage project="a"/>' ] && [[ "$out" == *"no merged bamtk.coverage.cobertura.xml"* ]]
+check "without a merged file, the first in byte order is kept and the fallback is said" $?
+[ ! -e "$tmp/d1/bam-test-run.json" ] && [ ! -e "$tmp/d2/bam-test-run.json" ]
+check "no bam-test-run.json is written when the run left none" $?
+mkdir -p "$tmp/run5"; printf '{"Schema":"bam-test-run/1"}\n' >"$tmp/run5/bam-test-run.json"
+bash "$here/record.sh" "$tmp/run5" "$tmp/log" 0 "$tmp/sk" "$tmp/d5" >/dev/null 2>&1 && cmp -s "$tmp/run5/bam-test-run.json" "$tmp/d5/bam-test-run.json"
+check "the run's bam-test-run.json is kept as it was written" $?
+mkdir -p "$tmp/run6"; ln -s "$tmp/run5/bam-test-run.json" "$tmp/run6/bam-test-run.json" 2>/dev/null
+if [ -L "$tmp/run6/bam-test-run.json" ]; then
+    bash "$here/record.sh" "$tmp/run6" "$tmp/log" 0 "$tmp/sk" "$tmp/d6" >/dev/null 2>&1 && [ ! -e "$tmp/d6/bam-test-run.json" ]
+    check "a bam-test-run.json that is a link is left out" $?
+else
+    echo "skip a bam-test-run.json that is a link (this system can't make symlinks; Linux CI runs it)"
+fi
 bash "$here/record.sh" "$tmp/run" "$tmp/log" abc "$tmp/sk" "$tmp/d3" >/dev/null 2>&1; [ $? -ne 0 ]
 check "a non-numeric exit code is refused" $?
 
@@ -123,8 +142,10 @@ case "$STUB_MODE" in
   never) echo "Error: image not known" >&2; exit 125 ;;
   midrun) printf 'Starting: X.Y\nTesting when a crash happens failed \n\tbecause it crashed\n' >"$w/console.log"; exit 137 ;;
   links) mkdir -p "$w/result"; ln -s /etc/hostname "$w/result/summary.txt"; ln -s /etc/hostname "$w/console.log"; exit 0 ;;
+  norecord) mkdir -p "$w/result"; printf 'Test Summary: 3 passed, 0 failed, 0 skipped\nexit 0\n' >"$w/result/summary.txt"; exit 0 ;;
   partlink) mkdir -p "$w/result"; printf 'Test Summary: 3 passed, 0 failed, 0 skipped\nexit 0\n' >"$w/result/summary.txt"
-            ln -s /etc/hostname "$w/result/coverage.md"; printf 'evil\n' >"$w/result/extra.sh"; printf 'x\n' >"$w/skipped.txt"; exit 0 ;;
+            ln -s /etc/hostname "$w/result/coverage.md"; printf 'evil\n' >"$w/result/extra.sh"; printf 'x\n' >"$w/skipped.txt"
+            printf '{"Schema":"bam-test-run/1"}\n' >"$w/result/bam-test-run.json"; exit 0 ;;
 esac
 STUB
 chmod +x "$tmp/oci"
@@ -151,6 +172,13 @@ runfake partlink
 [ $rc -eq 0 ] && [ -f "$tmp/rf-partlink/summary.txt" ] && [ ! -e "$tmp/rf-partlink/coverage.md" ] && [ ! -e "$tmp/rf-partlink/extra.sh" ] \
   && ! grep -qx 'x' "$tmp/rf-partlink/skipped.txt" && { [ $links -ne 0 ] || [[ "$out" == *"left out coverage.md"* ]]; }
 check "only the expected regular files are copied, and skipped.txt is the host's own" $?
+grep -q '"bam-test-run/1"' "$tmp/rf-partlink/bam-test-run.json"
+check "the container's bam-test-run.json is copied back" $?
+runfake norecord
+[ $rc -eq 0 ] && [ -f "$tmp/rf-norecord/summary.txt" ] && [ ! -e "$tmp/rf-norecord/bam-test-run.json" ] && grep -q '::warning::the run left no bam-test-run.json; this folder has no test run record' <<<"$out"
+check "a run that recorded a summary but no bam-test-run.json warns, and still exits 0" $?
+runfake partlink; ! grep -q 'this folder has no test run record' <<<"$out"
+check "no record warning when the record came back" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

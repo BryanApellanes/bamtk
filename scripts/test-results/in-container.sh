@@ -28,6 +28,6 @@ if [ -s "$skipped" ]; then
 fi
 log=/work/console.log
 code=0
-BAMTK_TEST_SOLUTION=/work/src/bamtk.public.sln BAM_ARG_STYLE=Posix bash run-tests.sh >"$log" 2>&1 || code=$?
+BAMTK_TEST_RECORD=1 BAMTK_TEST_SOLUTION=/work/src/bamtk.public.sln BAM_ARG_STYLE=Posix bash run-tests.sh >"$log" 2>&1 || code=$?
 bash scripts/test-results/record.sh "$(bash scripts/test-run-dir.sh .)" "$log" "$code" "$skipped" "$dest"
 exit "$code"
