@@ -51,7 +51,10 @@ reap() { # dir, why
     echo "$verb ${1##*/} ($2)"
     count=$((count + 1))
 }
-live=()   # "<checkout id>\t<run start, epoch seconds>\t<folder>\t<checkout path>" for folders whose checkout exists
+# "<checkout id>\t<run start, epoch seconds>\t<folder name>\t<checkout path>" for folders whose checkout exists. The
+# record holds the folder's name (hex and one dash, never a tab or newline), never its path: the path to remove is
+# rebuilt below from the guarded root, so a tab or newline in the root can't move the delete outside it.
+live=()
 while IFS= read -r -d '' dir; do
     [ -L "$dir" ] && continue
     name="${dir##*/}"
@@ -63,7 +66,7 @@ while IFS= read -r -d '' dir; do
         if [ -n "$named" ] && [ ! -d "$named" ]; then
             why="checkout $named is gone"
         elif [ -n "$named" ] && [[ "$name" == *-* ]]; then
-            live+=("${name##*-}"$'\t'"$(date -r "$dir/checkout" +%s)"$'\t'"$dir"$'\t'"$named")
+            live+=("${name##*-}"$'\t'"$(date -r "$dir/checkout" +%s)"$'\t'"$name"$'\t'"$named")
         fi
     elif [ -n "$(find "$dir" -maxdepth 0 -mtime +"$days" 2>/dev/null)" ]; then
         why="no checkout file and older than $days days"
@@ -75,15 +78,18 @@ done < <(find "$real" -mindepth 1 -maxdepth 1 -type d -print0)
 # A checkout that still exists keeps its newest --keep run folders, and always its current HEAD's (bamtk#437).
 if [ "${#live[@]}" -gt 0 ]; then
     previous=""; seen=0; head=""
-    while IFS=$'\t' read -r id _ dir named; do
+    while IFS=$'\t' read -r id _ name named; do
+        [[ "$name" =~ ^[0-9a-f]{7,40}-[0-9a-f]{8}$ ]] || continue
+        dir="$real/$name"
         if [ "$id" != "$previous" ]; then
             previous="$id"; seen=0
             # The full HEAD; empty (so nothing counts as current, and only --keep applies) if git can't read it.
-            head="$(git -C "$named" rev-parse HEAD 2>/dev/null || true)"
+            # Inherited GIT_DIR/GIT_WORK_TREE (a hook) would point git at the wrong repository.
+            head="$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$named" rev-parse HEAD 2>/dev/null || true)"
         fi
         seen=$((seen + 1))
         [ "$seen" -gt "$keep" ] || continue
-        sha="${dir##*/}"; sha="${sha%-*}"
+        sha="${name%-*}"
         if [ -n "$head" ] && [[ "$head" == "$sha"* ]]; then continue; fi
         reap "$dir" "checkout $named has newer run folders; keeping $keep"
     done < <(printf '%s\n' "${live[@]}" | LC_ALL=C sort -t $'\t' -k1,1 -k2,2nr)

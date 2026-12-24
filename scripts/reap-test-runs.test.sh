@@ -92,6 +92,26 @@ check "--keep 1 keeps only the newest and the current HEAD's" $?
 bash "$subject" --keep 0 --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ]
 check "refuses --keep 0" $?
 
+# A tab in the root's path must not move a delete outside it: the path is rebuilt from the root, not parsed back.
+tabbed="$tmp/x"$'\t'"y"
+if mkdir -p "$tabbed/runs" "$tmp/x" 2>/dev/null; then
+    echo keep >"$tmp/x/sibling.txt"
+    for sha in 7777777 8888888 9999999 aaaaaab bbbbbbc; do
+        d="$tabbed/runs/$sha-fedcba98"; mkdir "$d"; echo "$repo" >"$d/checkout"
+    done
+    touch -d '5 days ago' "$tabbed/runs/7777777-fedcba98/checkout"
+    out=$(bash "$subject" --root "$tabbed/runs" 2>&1); rc=$?
+    [ $rc -eq 0 ] && [ -f "$tmp/x/sibling.txt" ] && [ ! -e "$tabbed/runs/7777777-fedcba98" ] && [ -d "$tabbed/runs/8888888-fedcba98" ]
+    check "a tab in the root's path removes only the right run folder and nothing beside the root" $?
+else
+    echo "skip a tab in the root's path (this file system refuses tabs in names)"
+fi
+
+# Inherited GIT_DIR (as in a hook) must not change which HEAD is read.
+GIT_DIR="$tmp/no-such-git-dir" bash "$subject" --keep 1 --dry-run --root "$tmp/runs" >"$tmp/gitdir" 2>&1 \
+  && ! grep -q "would remove $headsha-abcdef01" "$tmp/gitdir"
+check "an inherited GIT_DIR doesn't hide the checkout's current HEAD" $?
+
 setup
 bash "$subject" --days x --root "$tmp/runs" >/dev/null 2>&1; [ $? -eq 2 ] && [ -d "$tmp/runs/cccccccc" ]
 check "refuses a --days that isn't a whole number" $?
