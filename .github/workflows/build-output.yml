@@ -47,6 +47,9 @@ jobs:
       - name: Test the per-checkout test run folder (bamtk#370)
         run: bash scripts/test-run-dir.test.sh
 
+      - name: Test reaping old test run folders (bamtk#380)
+        run: bash scripts/reap-test-runs.test.sh
+
       - name: Fetch every submodule reachable without a token
         run: |
           set -uo pipefail
