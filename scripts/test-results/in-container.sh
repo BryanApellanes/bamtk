@@ -19,7 +19,9 @@ node_version=v22.24.0
 node_sha256=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
 curl -fsSL --retry 3 -o /work/node.tgz "https://nodejs.org/dist/$node_version/node-$node_version-linux-x64.tar.gz"
 echo "$node_sha256  /work/node.tgz" | sha256sum -c - >/dev/null
-mkdir -p /work/node && tar -xzf /work/node.tgz -C /work/node --strip-components 1 && rm -f /work/node.tgz
+# --no-same-owner: as root, tar keeps the archive's owners, which rootless podman maps to the runner account's
+# subordinate uids, files the account can't delete afterwards (bamtk#477).
+mkdir -p /work/node && tar -xzf /work/node.tgz -C /work/node --strip-components 1 --no-same-owner && rm -f /work/node.tgz
 export PATH="/work/node/bin:/work/tools:$PATH"
 cp bamtk.sln bamtk.public.sln
 if [ -s "$skipped" ]; then

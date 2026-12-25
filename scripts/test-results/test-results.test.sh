@@ -134,7 +134,12 @@ printf 'Project("{FAE04EC0}") = "app", "app\\app.csproj", "{1}"\n' >"$fake/bamtk
 cp "$here"/run.sh "$here"/record.sh "$fake/scripts/test-results/"; cp "$init" "$fake/.github/scripts/"
 cat >"$tmp/oci" <<'STUB'
 #!/usr/bin/env bash
-# Stub engine. "rm" is a no-op; "run" finds the /work mount and acts out STUB_MODE.
+# Stub engine. "rm" is a no-op; "unshare" stands in for podman's user namespace (STUB_UNSHARE=fail refuses);
+# "run" finds the /work mount and acts out STUB_MODE.
+if [ "$1" = unshare ]; then
+    shift; echo "unshare $*" >>"$STUB_LOG"; [ "${STUB_UNSHARE:-}" != fail ] || exit 1
+    for a in "$@"; do [ -d "$a" ] && chmod -R u+w "$a"; done; exec "$@"
+fi
 [ "$1" = run ] || exit 0
 echo "$*" >>"$STUB_LOG"
 w=""; prev=""; for a in "$@"; do [ "$prev" = -v ] && case "$a" in *:/work) w="${a%:/work}";; esac; prev="$a"; done
@@ -150,10 +155,15 @@ esac
 STUB
 chmod +x "$tmp/oci"
 runfake() { # mode -> sets rc, out; dest is $tmp/rf-<mode>
-    rm -rf "$tmp/rt-$1" "$tmp/rf-$1"; mkdir -p "$tmp/rt-$1"
+    chmod -R u+w "$tmp/rt-$1" 2>/dev/null; rm -rf "$tmp/rt-$1" "$tmp/rf-$1"; mkdir -p "$tmp/rt-$1"
+    # LEFTOVER=1: an earlier run's file the account can't delete (bamtk#477), stood in for by a read-only folder.
+    if [ -n "${LEFTOVER:-}" ]; then mkdir -p "$tmp/rt-$1/test-work/node/lib"; : >"$tmp/rt-$1/test-work/node/lib/f"; chmod 555 "$tmp/rt-$1/test-work/node/lib"; fi
     out=$(cd "$fake" && STUB_MODE="$1" STUB_LOG="$tmp/stub-$1.log" OCI="$tmp/oci" RUNNER_TEMP="$tmp/rt-$1" PYTHON="$py" \
           GIT_CONFIG_COUNT=0 bash scripts/test-results/run.sh "$tmp/rf-$1" 2>&1); rc=$?
 }
+# Can this system make a file the current user can't delete? (Not as root, and not on Windows.)
+locked=1; mkdir -p "$tmp/lockprobe/d"; : >"$tmp/lockprobe/d/f"; chmod 555 "$tmp/lockprobe/d"
+rm -rf "$tmp/lockprobe" 2>/dev/null || locked=0; chmod -R u+w "$tmp/lockprobe" 2>/dev/null; rm -rf "$tmp/lockprobe"
 runfake never
 [ $rc -eq 125 ] && grep -q 'image not known' <(gzip -dc "$tmp/rf-never/console.log.gz") && grep -q '^exit 125$' "$tmp/rf-never/summary.txt"
 check "a container that never starts is recorded with its error and exit code" $?
@@ -179,6 +189,20 @@ runfake norecord
 check "a run that recorded a summary but no bam-test-run.json warns, and still exits 0" $?
 runfake partlink; ! grep -q 'this folder has no test run record' <<<"$out"
 check "no record warning when the record came back" $?
+
+if [ $locked -eq 0 ]; then
+LEFTOVER=1 runfake partlink
+[ $rc -eq 0 ] && [ -f "$tmp/rf-partlink/summary.txt" ] && grep -q '^unshare rm -rf .*/test-work$' "$tmp/stub-partlink.log" && [ ! -e "$tmp/rt-partlink/test-work" ] \
+  && ! grep -q "couldn't clear" <<<"$out"
+check "a leftover plain rm can't delete is cleared through podman unshare, and the run is recorded" $?
+rm -f "$tmp/stub-partlink.log"; LEFTOVER=1 STUB_UNSHARE=fail runfake partlink
+[ $rc -eq 0 ] && [ -f "$tmp/rf-partlink/summary.txt" ] && grep -q "::warning::couldn't clear .*/test-work; using a fresh work folder" <<<"$out" \
+  && grep -q -- "-v [^ ]*/test-work\.[^ /]*:/work " "$tmp/stub-partlink.log"
+check "when nothing can clear the leftover, the run uses a fresh work folder, warns, and still records" $?
+chmod -R u+w "$tmp/rt-partlink" 2>/dev/null
+else echo "skip leftover clearing (this system can't make a file its user can't delete; Linux CI runs it)"; fi
+runfake norecord; [ ! -e "$tmp/rt-norecord/test-work" ]
+check "the work folder is cleared after the run" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
