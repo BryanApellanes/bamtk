@@ -19,8 +19,17 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f bamtk.sln ] && [ -f .gitmodules ] || { echo "run this from the bamtk checkout root" >&2; exit 2; }
 image="${BAMTK_TEST_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e}"
 tmp="${RUNNER_TEMP:-$(mktemp -d)}"
+oci="${OCI:-podman}"
 work="$tmp/test-work"
-rm -rf "$work"; mkdir -p "$work/home" "$work/tmp"
+# clear_work: an earlier run can leave files owned by one of the account's subordinate uids (rootless podman maps
+# the container's other users there), which plain rm can't delete; podman unshare can, without sudo (bamtk#477).
+clear_work() { rm -rf "$work" 2>/dev/null || "$oci" unshare rm -rf "$work" >/dev/null 2>&1 || [ ! -e "$work" ]; }
+if ! clear_work; then
+    # Never let a leftover fail the run before the tests start: work in a fresh folder and say so.
+    echo "::warning::couldn't clear $work; using a fresh work folder (remove the old one on the runner)"
+    work="$(mktemp -d "$tmp/test-work.XXXXXX")"
+fi
+mkdir -p "$work/home" "$work/tmp"
 skipped="$work/skipped.txt"
 private="${BAMTK_PRIVATE_SUBMODULES-bambot,bam.openapi,bake,bamid}"
 mapfile -t projects < <(grep -oE '"[^"]+\.csproj"' bamtk.sln | tr -d '"' | tr '\\' '/' | LC_ALL=C sort -u)
@@ -30,7 +39,6 @@ mapfile -t projects < <(grep -oE '"[^"]+\.csproj"' bamtk.sln | tr -d '"' | tr '\
 echo "$(wc -l <"$work/kept.txt" | tr -d ' ') project(s) to build; $(wc -l <"$skipped" | tr -d ' ') left out"
 # The private projects themselves, then each reference that pulled in a public project.
 cut -f2 "$skipped" | sed 's#^references \(submodules/[^/]*\)/.*#references \1#' | LC_ALL=C sort | uniq -c
-oci="${OCI:-podman}"
 # The host keeps its own copy of the skip list; the container gets another one.
 cp "$skipped" "$tmp/skipped.host.txt"
 name="${BAMTK_TEST_CONTAINER:-bamtk-test-results-$$}"
@@ -76,4 +84,6 @@ else
     [ "$code" != 0 ] || code=1
     bash "$here/record.sh" "$work/none" "$log" "$code" "$tmp/skipped.host.txt" "$dest"
 fi
+# Leave nothing behind for the next run, or for the runner's own cleanup of its temp folder.
+clear_work || echo "::warning::couldn't clear $work after the run"
 exit "$code"
