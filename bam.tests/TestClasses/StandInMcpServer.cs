@@ -41,6 +41,12 @@ namespace Bam.Tests.TestClasses
 
         internal HashSet<string> IssuedSecrets { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>How long an access token lasts, in seconds; whoiam.is gives 600.</summary>
+        internal int ExpiresIn { get; set; } = 600;
+
+        /// <summary>The last refresh token issued.</summary>
+        internal string? LastRefreshToken { get; private set; }
+
         internal void RevokeRefreshTokens() => _refreshTokens.Clear();
 
         /// <summary>Plays the sign-in page: issues a code bound to what the authorization request named.</summary>
@@ -121,7 +127,8 @@ namespace Bam.Tests.TestClasses
             _refreshTokens[refresh] = jkt + " " + scope;
             IssuedSecrets.Add(access);
             IssuedSecrets.Add(refresh);
-            return Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = access, ["token_type"] = "DPoP", ["expires_in"] = 600, ["refresh_token"] = refresh, ["scope"] = scope });
+            LastRefreshToken = refresh;
+            return Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = access, ["token_type"] = "DPoP", ["expires_in"] = ExpiresIn, ["refresh_token"] = refresh, ["scope"] = scope });
         }
 
         private async Task<HttpResponseMessage> McpAsync(HttpRequestMessage request, string body)

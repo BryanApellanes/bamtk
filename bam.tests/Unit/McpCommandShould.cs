@@ -95,6 +95,40 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void SaveARefreshTokenRotatedDuringACommand()
+        {
+            When.A<McpCommandScenario>("saves a refresh token that rotates partway through a command, so the next command can still refresh", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+
+                    // A 90-second token can't stay good for a call that may run 5 minutes, so the call refreshes again inside the command.
+                    server.ExpiresIn = 90;
+                    int before = server.Refreshes;
+                    string call = Catch(() => command.CallAsync(null, "directory_list", McpCommand.SplitArguments("path=notes")).GetAwaiter().GetResult().Content.Single().Text ?? string.Empty);
+                    int duringCall = server.Refreshes - before;
+                    string saved = File.ReadAllText(Directory.GetFiles(store.FolderFor(StandInMcpServer.Resource)).Single(path => Path.GetFileName(path).StartsWith("refresh-token", StringComparison.Ordinal)));
+                    bool savedIsLatest = server.LastRefreshToken is not null && saved.Contains(server.LastRefreshToken, StringComparison.Ordinal);
+                    server.ExpiresIn = 600;
+                    string next = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+                    return new RotationOutcome(call, duringCall, savedIsLatest, next);
+                })
+                .TheTest
+                .ShouldPass<RotationOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"the call works ({outcome.Call})", outcome.Call == "directory_list notes");
+                    because.ItsTrue($"and refreshed more than once inside the command ({outcome.RefreshesDuringCall})", outcome.RefreshesDuringCall > 1);
+                    because.ItsTrue("the refresh token saved is the last one issued", outcome.SavedIsLatest);
+                    because.ItsTrue($"so the next command still refreshes and lists the tools ({outcome.Next})", outcome.Next == "directory_list,file_read");
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void RunOneCommandAtATimePerServerAndPrintToolTextSafely()
         {
             When.A<McpCommandScenario>("waits for another command holding the server's sign-in, gives up after the limit, and strips escapes from tool text", (scenario) =>
@@ -182,6 +216,8 @@ namespace Bam.Tests.Unit
             bool AccessTokenSaved, bool RefreshSaved, bool SecretPrinted, string? SecondScope, int SessionsClosed);
 
         private sealed record EndedOutcome(string NoServer, string NotSignedIn, string Ended, string AfterEnded, bool LoggedOut, bool FolderGone, bool SecondLogout, bool DefaultCleared);
+
+        private sealed record RotationOutcome(string Call, int RefreshesDuringCall, bool SavedIsLatest, string Next);
 
         private sealed record LockOutcome(string Blocked, string AfterRelease, string Printed);
 
