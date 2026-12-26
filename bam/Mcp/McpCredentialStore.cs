@@ -20,6 +20,7 @@ namespace Bam.Mcp
         private const string DefaultServerName = "default-server";
         private const string IssuerName = "issuer";
         private const string ServerName = "server";
+        private const string PreRegisteredName = "pre-registered";
 
         private readonly string _root;
 
@@ -70,7 +71,7 @@ namespace Bam.Mcp
                 return null;
             }
 
-            return new McpCredentials(clientId, key, Text(storage, RefreshTokenName), Text(storage, ScopeName) ?? string.Empty, Text(storage, IssuerName), Text(storage, ServerName));
+            return new McpCredentials(clientId, key, Text(storage, RefreshTokenName), Text(storage, ScopeName) ?? string.Empty, Text(storage, IssuerName), Text(storage, ServerName), Text(storage, PreRegisteredName) == "true");
         }
 
         /// <summary>
@@ -81,7 +82,8 @@ namespace Bam.Mcp
         /// <param name="clientId">The client id.</param>
         /// <param name="key">The DPoP key.</param>
         /// <param name="issuer">The authorization server's issuer.</param>
-        public void SaveClient(Uri server, string clientId, DpopProofSigner key, string issuer)
+        /// <param name="preRegistered">Whether the client id was given (<c>--clientId</c>) rather than registered by bam.</param>
+        public void SaveClient(Uri server, string clientId, DpopProofSigner key, string issuer, bool preRegistered = false)
         {
             ArgumentNullException.ThrowIfNull(server);
             ArgumentNullException.ThrowIfNull(key);
@@ -97,6 +99,7 @@ namespace Bam.Mcp
             Save(storage, KeyName, key.ToPkcs8());
             Save(storage, IssuerName, issuer);
             Save(storage, ServerName, server.AbsoluteUri);
+            Save(storage, PreRegisteredName, preRegistered ? "true" : "false");
         }
 
         /// <summary>Saves a server's refresh token and granted scopes; an empty refresh token is saved as none.</summary>
@@ -151,7 +154,12 @@ namespace Bam.Mcp
                 {
                     return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
                 }
-                // On Windows, opening the file while its last holder is deleting it is refused as access denied; that's a wait too.
+                // On Windows, opening the file while its last holder is deleting it is refused as access denied; that's a wait
+                // too.  Access denied with no lock file there is a folder bam can't write to, and waiting won't help.
+                catch (UnauthorizedAccessException ex) when (!File.Exists(path))
+                {
+                    throw new Bam.Protocol.Client.Oauth.OauthClientException($"bam can't write to {_root}, where it keeps MCP sign-ins.", ex);
+                }
                 catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && DateTimeOffset.UtcNow < giveUp)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken).ConfigureAwait(false);
@@ -207,7 +215,8 @@ namespace Bam.Mcp
     /// <param name="Scope">The scopes last granted.</param>
     /// <param name="Issuer">The issuer that knows the client, or null when it wasn't recorded.</param>
     /// <param name="Server">The exact server URL the client was saved for, or null when it wasn't recorded.</param>
-    public sealed record McpCredentials(string ClientId, DpopProofSigner Key, string? RefreshToken, string Scope, string? Issuer, string? Server)
+    /// <param name="PreRegistered">Whether the client id was given with <c>--clientId</c> rather than registered by bam.</param>
+    public sealed record McpCredentials(string ClientId, DpopProofSigner Key, string? RefreshToken, string Scope, string? Issuer, string? Server, bool PreRegistered)
     {
         /// <summary>A description safe to show.</summary>
         /// <returns>The description.</returns>

@@ -93,6 +93,11 @@ namespace Bam.Mcp
             if (saved is not null && !reuse)
             {
                 saved.Key.Dispose();
+                // A client someone gave with --clientId is never swapped for one bam registers without being told to.
+                if (saved.PreRegistered && given is null)
+                {
+                    throw new OauthClientException($"The saved client {ServerText.Printable(saved.ClientId)} for {server} was given with --clientId for {ServerText.Printable(saved.Issuer ?? "another issuer")}, and {server} now signs in with {ServerText.Printable(issuer)}. Run login with --clientId again, or bam mcp logout first to let bam register.");
+                }
             }
 
             using (LoopbackRedirect redirect = LoopbackRedirect.Start())
@@ -108,7 +113,7 @@ namespace Bam.Mcp
                 {
                     client = given;
                     key = DpopProofSigner.Create();
-                    _store.SaveClient(server, client, key, issuer);
+                    _store.SaveClient(server, client, key, issuer, preRegistered: true);
                     Output.WriteLine($"Using client {ServerText.Printable(client)} with {ServerText.Printable(issuer)}.");
                 }
                 else
@@ -133,12 +138,17 @@ namespace Bam.Mcp
                     {
                         signIn = await loopback.SignInAsync(redirect, profile, client, scopes, key, SignInTimeout, cancellationToken).ConfigureAwait(false);
                     }
-                    catch (OauthClientException ex) when (reuse && given is null)
+                    catch (OauthClientException ex) when (reuse && !saved!.PreRegistered && ForgetsTheClient(ex))
                     {
-                        // The authorization server may have forgotten the client (unused too long, or reset); it shows that on
-                        // its own page and never comes back.  Forget it here too, so the next sign-in registers again.
-                        _store.Forget(server);
-                        throw new OauthClientException($"{ex.Message} If the sign-in page said the client isn't known, run bam mcp login again: it registers afresh.", ex.Status, ex.Error);
+                        if (await ClientIsUnknownAsync(http, profile, client, key, server, saved, cancellationToken).ConfigureAwait(false))
+                        {
+                            // The authorization server has forgotten the client (unused too long, or reset); it shows that on its own
+                            // page and never comes back.  Forget it here too, so the next sign-in registers again.
+                            _store.Forget(server);
+                            throw new OauthClientException($"{ex.Message} {ServerText.Printable(issuer)} no longer knows bam's client, so it's forgotten here too: run bam mcp login again and it registers afresh.", ex.Status, ex.Error);
+                        }
+
+                        throw;
                     }
 
                     OauthTokens tokens = await new DpopTokenClient(http, profile, client, key, _clock)
@@ -258,11 +268,17 @@ namespace Bam.Mcp
             {
                 try
                 {
-                    return JsonNode.Parse(value) as JsonObject ?? throw new McpClientException("--args starts with { but isn't a JSON object.");
+                    JsonObject parsed = JsonNode.Parse(value) as JsonObject ?? throw new McpClientException("--args starts with { but isn't a JSON object.");
+                    _ = parsed.Count;
+                    return parsed;
                 }
                 catch (System.Text.Json.JsonException ex)
                 {
                     throw new McpClientException($"--args starts with {{ but isn't a JSON object: {ServerText.Printable(ex.Message)}");
+                }
+                catch (ArgumentException)
+                {
+                    throw new McpClientException("--args names an argument twice.");
                 }
             }
 
@@ -273,6 +289,50 @@ namespace Bam.Mcp
             catch (ArgumentException ex)
             {
                 throw new McpClientException(ex.Message.Split(" (Parameter", 2)[0]);
+            }
+        }
+
+        /// <summary>
+        /// Whether a failed sign-in might mean the client is unknown: an error the authorization server sent back to the
+        /// redirect (such as <c>access_denied</c>) shows it still knows the client, unless the error says otherwise.
+        /// </summary>
+        private static bool ForgetsTheClient(OauthClientException ex)
+        {
+            return ex.Error is null || ex.Error == "invalid_client" || ex.Error == "unauthorized_client";
+        }
+
+        /// <summary>
+        /// After a failed sign-in with a saved client, tells "the authorization server forgot the client" from anything else
+        /// (a closed tab, a wrong state): it tries the saved refresh token, which is refused as <c>invalid_client</c> only
+        /// when the client is unknown.  A refresh that works is kept, so the earlier sign-in still stands.  With no refresh
+        /// token there's no working sign-in to lose, so the client is treated as unknown.
+        /// </summary>
+        private async Task<bool> ClientIsUnknownAsync(HttpClient http, OauthServerProfile profile, string client, DpopProofSigner key, Uri server, McpCredentials saved, CancellationToken cancellationToken)
+        {
+            if (saved.RefreshToken is null)
+            {
+                return true;
+            }
+
+            try
+            {
+                OauthTokens refreshed = await new DpopTokenClient(http, profile, client, key, _clock).RefreshAsync(saved.RefreshToken, cancellationToken).ConfigureAwait(false);
+                _store.SaveTokens(server, refreshed.RefreshToken, refreshed.Scope);
+                Output.WriteLine($"Your earlier sign-in to {server} still works and is kept.");
+                return false;
+            }
+            catch (OauthClientException probe) when (probe.Error == "invalid_client")
+            {
+                return true;
+            }
+            catch (OauthClientException probe) when (probe.Error == "invalid_grant")
+            {
+                _store.SaveTokens(server, null, saved.Scope);
+                return false;
+            }
+            catch (OauthClientException)
+            {
+                return false;
             }
         }
 
@@ -297,7 +357,10 @@ namespace Bam.Mcp
                 // The refresh token goes only to the issuer that gave it out, and only for the exact server it was saved for.
                 if (!string.Equals(saved.Issuer, profile.Server.Issuer, StringComparison.Ordinal) || !string.Equals(saved.Server, target.AbsoluteUri, StringComparison.Ordinal))
                 {
-                    throw new OauthClientException($"{target} now signs in with {ServerText.Printable(profile.Server.Issuer)}, not {ServerText.Printable(saved.Issuer ?? "the issuer it signed in with")}, so the saved sign-in wasn't sent there. Run: bam mcp login --server={target}");
+                    string why = string.Equals(saved.Issuer, profile.Server.Issuer, StringComparison.Ordinal)
+                        ? $"The saved sign-in for {target} was made for a different address"
+                        : $"{target} now signs in with {ServerText.Printable(profile.Server.Issuer)}, not {ServerText.Printable(saved.Issuer ?? "the issuer it signed in with")}";
+                    throw new OauthClientException($"{why}, so it wasn't sent. Run: bam mcp login --server={target}");
                 }
 
                 DpopTokenClient tokens = new DpopTokenClient(http, profile, saved.ClientId, saved.Key, _clock);

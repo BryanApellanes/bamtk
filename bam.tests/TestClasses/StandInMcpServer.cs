@@ -267,9 +267,33 @@ namespace Bam.Tests.TestClasses
             _server = server;
         }
 
+        /// <summary>The person presses Deny: the sign-in page goes back with <c>error=access_denied</c>.</summary>
+        internal bool Deny { get; init; }
+
+        /// <summary>The person closes the tab: nothing goes back.</summary>
+        internal bool Closes { get; init; }
+
         public void Open(Uri uri)
         {
             IReadOnlyDictionary<string, string> query = LoopbackRedirect.Query(uri.PathAndQuery);
+            if (Closes)
+            {
+                return;
+            }
+
+            if (Deny)
+            {
+                string denied = $"{query["redirect_uri"]}?error=access_denied&error_description=no&state={Uri.EscapeDataString(query["state"])}&iss={Uri.EscapeDataString("https://id.test")}";
+                _ = Task.Run(async () =>
+                {
+                    using (HttpClient browser = new HttpClient())
+                    {
+                        await browser.GetAsync(denied);
+                    }
+                });
+                return;
+            }
+
             string? code = _server.Authorize(query);
             if (code is null)
             {

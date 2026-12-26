@@ -211,6 +211,75 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void KeepAWorkingSignInWhenARepeatLoginFailsAndNeverReplaceAGivenClient()
+        {
+            When.A<McpCommandScenario>("keeps a working sign-in when a repeat login is declined or abandoned, and never swaps a --clientId client for a registered one", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+
+                    McpCommand denying = new McpCommand(server, new StandInBrowser(server) { Deny = true }, TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    string declined = Catch(() => denying.LoginAsync(StandInMcpServer.Resource, "mcp:read mcp:write").GetAwaiter().GetResult());
+                    string afterDeclined = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+
+                    StringWriter closingOutput = new StringWriter();
+                    McpCommand closing = new McpCommand(server, new StandInBrowser(server) { Closes = true }, TimeProvider.System, store, closingOutput) { SignInTimeout = TimeSpan.FromSeconds(1) };
+                    string closed = Catch(() => closing.LoginAsync(StandInMcpServer.Resource, "mcp:read mcp:write").GetAwaiter().GetResult());
+                    string afterClosed = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+                    int registrations = server.Registrations;
+
+                    // With no refresh token to try, a declined login still keeps the client: the server's answer shows it knows it.
+                    server.RevokeRefreshTokens();
+                    Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    Catch(() => denying.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    bool clientKeptAfterDecline = store.Read(StandInMcpServer.Resource) is not null;
+
+                    // A client given with --clientId: failed logins without it keep it, and a plain login reuses it.
+                    string givenRoot = TempRoot();
+                    StandInMcpServer operated = new StandInMcpServer(TimeProvider.System);
+                    operated.PreRegister("operator-bam");
+                    McpCredentialStore givenStore = new McpCredentialStore(givenRoot);
+                    new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated) { Deny = true }, TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated) { Closes = true }, TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    operated.RevokeRefreshTokens();
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()).ToolsAsync(null).GetAwaiter().GetResult());
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated) { Closes = true }, TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string plainLogin = Catch(() => new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string givenClient = givenStore.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+                    operated.AuthorizationServer = "https://other.test";
+                    string movedGiven = Catch(() => new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string duplicate = Catch(() => McpCommand.ParseToolArguments("{\"a\":1,\"a\":2}"));
+                    return new RepeatLoginOutcome(declined, afterDeclined, closed, closingOutput.ToString(), afterClosed, registrations, clientKeptAfterDecline, plainLogin, operated.Registrations, givenClient, movedGiven, duplicate);
+                })
+                .TheTest
+                .ShouldPass<RepeatLoginOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a declined login says so, without the registers-afresh hint ({outcome.Declined})", outcome.Declined.Contains("access_denied", StringComparison.Ordinal) && !outcome.Declined.Contains("registers afresh", StringComparison.Ordinal));
+                    because.ItsTrue($"and the earlier sign-in still works ({outcome.AfterDeclined})", outcome.AfterDeclined == "directory_list,file_read");
+                    because.ItsTrue($"an abandoned login times out ({outcome.Closed})", outcome.Closed.Contains("didn't come back", StringComparison.Ordinal));
+                    because.ItsTrue("and says the earlier sign-in is kept", outcome.ClosedOutput.Contains("still works and is kept", StringComparison.Ordinal));
+                    because.ItsTrue($"so tools still work ({outcome.AfterClosed})", outcome.AfterClosed == "directory_list,file_read");
+                    because.ItsTrue($"and nothing registered again ({outcome.Registrations})", outcome.Registrations == 1);
+                    because.ItsTrue("with no refresh token, a declined login still keeps the client", outcome.ClientKeptAfterDecline);
+                    because.ItsTrue($"a plain login after failed ones reuses the given client ({outcome.PlainLogin}, {outcome.GivenRegistrations}, {outcome.GivenClient})", outcome.PlainLogin.StartsWith("mcp:read", StringComparison.Ordinal) && outcome.GivenRegistrations == 0 && outcome.GivenClient == "operator-bam");
+                    because.ItsTrue($"a given client for a moved issuer asks for --clientId again rather than registering ({outcome.MovedGiven})", outcome.MovedGiven.Contains("--clientId again", StringComparison.Ordinal));
+                    because.ItsTrue($"JSON --args naming an argument twice is refused ({outcome.Duplicate})", outcome.Duplicate == "--args names an argument twice.");
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void RunOneCommandAtATimePerServerAndPrintToolTextSafely()
         {
             When.A<McpCommandScenario>("waits for another command holding the server's sign-in, gives up after the limit, and strips escapes from tool text", (scenario) =>
@@ -338,6 +407,8 @@ namespace Bam.Tests.Unit
         private sealed record ParseOutcome(Dictionary<string, string> Servers, string Split, string Folder, string LoopbackV6, bool AlikeApart, string Json, string Pairs, string BadJson, string NoName);
 
         private sealed record RecoveryOutcome(string RefreshForgotten, bool DroppedOnRefresh, int RegistrationsAfterRefresh, string LoginForgotten, string Relogin, int RegistrationsAfterLogin, string Moved, int OtherTokenPosts);
+
+        private sealed record RepeatLoginOutcome(string Declined, string AfterDeclined, string Closed, string ClosedOutput, string AfterClosed, int Registrations, bool ClientKeptAfterDecline, string PlainLogin, int GivenRegistrations, string GivenClient, string MovedGiven, string Duplicate);
 
         private sealed record PreRegisteredOutcome(int Registrations, string SavedClient, string Tools, string Output, string HostileOutput, bool HostileSignedIn);
     }
