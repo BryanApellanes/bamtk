@@ -272,7 +272,7 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"and nothing registered again ({outcome.Registrations})", outcome.Registrations == 1);
                     because.ItsTrue("with no refresh token, a declined login still keeps the client", outcome.ClientKeptAfterDecline);
                     because.ItsTrue($"a plain login after failed ones reuses the given client ({outcome.PlainLogin}, {outcome.GivenRegistrations}, {outcome.GivenClient})", outcome.PlainLogin.StartsWith("mcp:read", StringComparison.Ordinal) && outcome.GivenRegistrations == 0 && outcome.GivenClient == "operator-bam");
-                    because.ItsTrue($"a given client for a moved issuer asks for --clientId again rather than registering ({outcome.MovedGiven})", outcome.MovedGiven.Contains("--clientId again", StringComparison.Ordinal));
+                    because.ItsTrue($"a given client for a moved issuer asks for --clientId again rather than registering ({outcome.MovedGiven})", outcome.MovedGiven.Contains("--clientId again", StringComparison.Ordinal) && outcome.MovedGiven.Contains($"bam mcp logout --server={StandInMcpServer.Resource}", StringComparison.Ordinal));
                     because.ItsTrue($"JSON --args naming an argument twice is refused ({outcome.Duplicate})", outcome.Duplicate == "--args names an argument twice.");
                 })
                 .SoBeHappy()
@@ -313,7 +313,7 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"a login with an unknown --clientId fails ({outcome.Typo})", outcome.Typo.Contains("didn't come back", StringComparison.Ordinal));
                     because.ItsTrue($"and the earlier sign-in still works ({outcome.AfterTypo})", outcome.AfterTypo == "directory_list,file_read");
                     because.ItsTrue($"and the mistyped id isn't saved ({outcome.ClientAfterTypo})", outcome.ClientAfterTypo == "dyn_1");
-                    because.ItsTrue($"a forgotten --clientId client asks for a new id or logout ({outcome.Forgotten})", outcome.Forgotten.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.Forgotten.Contains("bam mcp logout", StringComparison.Ordinal));
+                    because.ItsTrue($"a forgotten --clientId client asks for a new id or logout ({outcome.Forgotten})", outcome.Forgotten.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.Forgotten.Contains($"bam mcp logout --server={StandInMcpServer.Resource}", StringComparison.Ordinal));
                     because.ItsTrue($"and the client is kept ({outcome.KeptClient})", outcome.KeptClient == "operator-bam");
                     because.ItsTrue("with its refresh token cleared", outcome.TokenCleared);
                 })
@@ -353,13 +353,13 @@ namespace Bam.Tests.Unit
                 .TheTest
                 .ShouldPass<AnswerOutcome>((because, outcome) =>
                 {
-                    because.ItsTrue($"no content, or only blank text, says the tool returned none ({outcome.Answers})", outcome.Answers.StartsWith("(The tool returned no text.)\n(The tool returned no text.)\n", StringComparison.Ordinal));
-                    because.ItsTrue("a blank error says so", outcome.Answers.Contains("\n(The tool reported an error with no text.)\n", StringComparison.Ordinal));
+                    because.ItsTrue($"no content, or only blank text, says the tool returned none ({outcome.Answers})", outcome.Answers.StartsWith("(The tool returned no visible text.)\n(The tool returned no visible text.)\n", StringComparison.Ordinal));
+                    because.ItsTrue("a blank error says so", outcome.Answers.Contains("\n(The tool reported an error with no visible text.)\n", StringComparison.Ordinal));
                     because.ItsTrue("braces print as they are, never as a format", outcome.Answers.Contains("\n{\"a\":1} {0} {x}\n", StringComparison.Ordinal));
                     because.ItsTrue("content that isn't text names its type", outcome.Answers.EndsWith("(image content)\n", StringComparison.Ordinal));
                     because.ItsTrue($"the call says how long an approval may take ({outcome.CallOutput})", outcome.CallOutput.Contains("for up to 5 minutes", StringComparison.Ordinal) && !outcome.CallOutput.Contains("the server gives up", StringComparison.Ordinal));
-                    because.ItsTrue($"after a given client's sign-in ends, tools names --clientId and logout ({outcome.NotSignedIn})", outcome.NotSignedIn.Contains("operator-bam", StringComparison.Ordinal) && outcome.NotSignedIn.Contains("--clientId=<new id>", StringComparison.Ordinal) && outcome.NotSignedIn.Contains("bam mcp logout", StringComparison.Ordinal));
-                    because.ItsTrue($"a login that times out with it says the same ({outcome.TimedOut})", outcome.TimedOut.Contains("didn't come back", StringComparison.Ordinal) && outcome.TimedOut.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.TimedOut.Contains("bam mcp logout", StringComparison.Ordinal));
+                    because.ItsTrue($"after a given client's sign-in ends, tools names --clientId and logout ({outcome.NotSignedIn})", outcome.NotSignedIn.Contains("operator-bam", StringComparison.Ordinal) && outcome.NotSignedIn.Contains("--clientId=<new id>", StringComparison.Ordinal) && outcome.NotSignedIn.Contains($"bam mcp logout --server={StandInMcpServer.Resource}", StringComparison.Ordinal));
+                    because.ItsTrue($"a login that times out with it says the same ({outcome.TimedOut})", outcome.TimedOut.Contains("didn't come back", StringComparison.Ordinal) && outcome.TimedOut.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.TimedOut.Contains($"bam mcp logout --server={StandInMcpServer.Resource}", StringComparison.Ordinal));
                     because.ItsTrue($"and the given client is still kept ({outcome.Kept})", outcome.Kept == "operator-bam");
                 })
                 .SoBeHappy()
