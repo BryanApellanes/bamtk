@@ -89,15 +89,18 @@ The `mcp` menu signs you in to an MCP server, such as bambot's, and calls its to
 bam mcp login --server=https://dev.bambot.net/mcp --scope="mcp:read mcp:write"
 bam mcp tools
 bam mcp call --tool=directory_list --args="path=notes;depth=2"
+bam mcp call --tool=file_write --args='{"path":"a.cs","content":"int x;"}'
 bam mcp logout
 ```
 
-- `login` finds the server's authorization server (whoiam.is for bambot), registers `bam` as a client the first time, and opens your browser to sign in. If no browser opens, it prints the address to go to. The default scope is `mcp:read`. The server you sign in to becomes the default, so `--server` is optional on the other commands.
+- `login` finds the server's authorization server (whoiam.is for bambot), registers `bam` as a client the first time, and opens your browser to sign in. If no browser opens, it prints the address to go to. The default scope is `mcp:read`. The server you sign in to becomes the default, so `--server` is optional on the other commands. If the authorization server has registered a client for `bam` ahead of time, pass it with `--clientId=<id>` and nothing is registered.
 - `tools` lists each tool's name and description.
-- `call` sends one tool call and prints its text. `--args` is `name=value` pairs separated by `;`. A value that reads as JSON (`2`, `true`, `{"a":1}`) is sent as JSON, and anything else as a string. A tool that needs approval on the server waits until it's approved there, or until the server gives up.
-- `logout` forgets the server: its client id, key and sign-in.
+- `call` sends one tool call and prints its text. `--args` is `name=value` pairs separated by `;`, trimmed. A value that reads as JSON (`2`, `true`, `{"a":1}`) is sent as JSON, and anything else as a string. A value holding `;` or surrounding spaces can't be written that way: pass the whole arguments object as JSON instead (`--args='{"content":"int x;"}'`), which is sent exactly as written. A tool that needs approval on the server waits until it's approved there, or until the call's 5 minutes run out.
+- `logout` forgets the server on this machine: its client id, key and sign-in. The grant at the authorization server stays until it expires or you disconnect `bam` there (on whoiam.is, under Connected apps on your account page).
 
-What's kept between runs, per server, is under `~/.bam/mcp`: the client id, the DPoP key the tokens are bound to, and the refresh token. Access tokens are never written down; each run refreshes. One `bam mcp` command at a time runs against a server, so two can't spend the same refresh token. Text from the server is printed with escape sequences and direction overrides removed, and a redirect from the server is refused rather than followed.
+What's kept between runs, per server, is under `~/.bam/mcp`: the client id, the DPoP key the tokens are bound to, the refresh token, and the issuer and exact server URL they belong to. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Anyone with a copy of the folder can act as you until the grant ends. Access tokens are never written down; each run refreshes.
+- If the server's metadata names a different authorization server than the one you signed in with, `tools` and `call` send nothing and ask you to sign in again, and `login` registers afresh with that server.
+- If the authorization server no longer knows `bam`'s client (whoiam.is forgets one unused for 30 days), the next command says so and forgets it, so `login` registers again. A `login` that reuses such a client fails, because the sign-in page never comes back; it forgets the client too, so running `login` again works. One `bam mcp` command at a time runs against a server, so two can't spend the same refresh token. Text from the server is printed with escape sequences and direction overrides removed, and a redirect from the server is refused rather than followed.
 
 ### Defining a new console command
 ```csharp
