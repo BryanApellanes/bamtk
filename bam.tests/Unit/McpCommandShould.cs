@@ -280,6 +280,48 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void KeepAGivenClientTheIssuerForgotAndSaveANewOneOnlyAfterItSignsIn()
+        {
+            When.A<McpCommandScenario>("keeps a --clientId client the issuer forgot, and saves a newly given client only once its sign-in succeeds", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+
+                    // A mistyped --clientId: the sign-in page doesn't know it and never comes back.
+                    McpCommand quick = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) };
+                    string typo = Catch(() => quick.LoginAsync(StandInMcpServer.Resource, null, "operator-bma").GetAwaiter().GetResult());
+                    string afterTypo = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+                    string clientAfterTypo = store.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+
+                    // A given client the issuer later forgets is kept, with only its sign-in ended.
+                    server.PreRegister("operator-bam");
+                    command.LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    server.ForgetClients();
+                    string forgotten = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    McpCredentials? kept = store.Read(StandInMcpServer.Resource);
+                    string keptClient = kept?.ClientId ?? "none";
+                    bool tokenCleared = kept is not null && kept.RefreshToken is null;
+                    kept?.Key.Dispose();
+                    return new GivenClientOutcome(typo, afterTypo, clientAfterTypo, forgotten, keptClient, tokenCleared);
+                })
+                .TheTest
+                .ShouldPass<GivenClientOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a login with an unknown --clientId fails ({outcome.Typo})", outcome.Typo.Contains("didn't come back", StringComparison.Ordinal));
+                    because.ItsTrue($"and the earlier sign-in still works ({outcome.AfterTypo})", outcome.AfterTypo == "directory_list,file_read");
+                    because.ItsTrue($"and the mistyped id isn't saved ({outcome.ClientAfterTypo})", outcome.ClientAfterTypo == "dyn_1");
+                    because.ItsTrue($"a forgotten --clientId client asks for a new id or logout ({outcome.Forgotten})", outcome.Forgotten.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.Forgotten.Contains("bam mcp logout", StringComparison.Ordinal));
+                    because.ItsTrue($"and the client is kept ({outcome.KeptClient})", outcome.KeptClient == "operator-bam");
+                    because.ItsTrue("with its refresh token cleared", outcome.TokenCleared);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void RunOneCommandAtATimePerServerAndPrintToolTextSafely()
         {
             When.A<McpCommandScenario>("waits for another command holding the server's sign-in, gives up after the limit, and strips escapes from tool text", (scenario) =>
@@ -409,6 +451,8 @@ namespace Bam.Tests.Unit
         private sealed record RecoveryOutcome(string RefreshForgotten, bool DroppedOnRefresh, int RegistrationsAfterRefresh, string LoginForgotten, string Relogin, int RegistrationsAfterLogin, string Moved, int OtherTokenPosts);
 
         private sealed record RepeatLoginOutcome(string Declined, string AfterDeclined, string Closed, string ClosedOutput, string AfterClosed, int Registrations, bool ClientKeptAfterDecline, string PlainLogin, int GivenRegistrations, string GivenClient, string MovedGiven, string Duplicate);
+
+        private sealed record GivenClientOutcome(string Typo, string AfterTypo, string ClientAfterTypo, string Forgotten, string KeptClient, bool TokenCleared);
 
         private sealed record PreRegisteredOutcome(int Registrations, string SavedClient, string Tools, string Output, string HostileOutput, bool HostileSignedIn);
     }

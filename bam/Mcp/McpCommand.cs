@@ -113,7 +113,7 @@ namespace Bam.Mcp
                 {
                     client = given;
                     key = DpopProofSigner.Create();
-                    _store.SaveClient(server, client, key, issuer, preRegistered: true);
+                    // Saved only once the sign-in succeeds, so a mistyped id never replaces a sign-in that works.
                     Output.WriteLine($"Using client {ServerText.Printable(client)} with {ServerText.Printable(issuer)}.");
                 }
                 else
@@ -145,7 +145,8 @@ namespace Bam.Mcp
                             // The authorization server has forgotten the client (unused too long, or reset); it shows that on its own
                             // page and never comes back.  Forget it here too, so the next sign-in registers again.
                             _store.Forget(server);
-                            throw new OauthClientException($"{ex.Message} {ServerText.Printable(issuer)} no longer knows bam's client, so it's forgotten here too: run bam mcp login again and it registers afresh.", ex.Status, ex.Error);
+                            string knows = saved.RefreshToken is null ? "may no longer know" : "no longer knows";
+                            throw new OauthClientException($"{ex.Message} {ServerText.Printable(issuer)} {knows} bam's client, so it's forgotten here: run bam mcp login again and it registers afresh.", ex.Status, ex.Error);
                         }
 
                         throw;
@@ -153,6 +154,11 @@ namespace Bam.Mcp
 
                     OauthTokens tokens = await new DpopTokenClient(http, profile, client, key, _clock)
                         .RedeemAsync(signIn.Code, signIn.Verifier, signIn.RedirectUri, cancellationToken).ConfigureAwait(false);
+                    if (!reuse && given is not null)
+                    {
+                        _store.SaveClient(server, client, key, issuer, preRegistered: true);
+                    }
+
                     _store.SaveTokens(server, tokens.RefreshToken, tokens.Scope);
                     _store.SetDefaultServer(server);
                     Output.WriteLine($"Signed in to {server} with {(tokens.Scope.Length == 0 ? "no scopes named" : ServerText.Printable(tokens.Scope))}.");
@@ -373,6 +379,12 @@ namespace Bam.Mcp
                 {
                     _store.SaveTokens(target, null, saved.Scope);
                     throw new OauthClientException($"Your sign-in to {target} has ended. Run: bam mcp login --server={target}", ex.Status, ex.Error);
+                }
+                catch (OauthClientException ex) when (ex.Error == "invalid_client" && saved.PreRegistered)
+                {
+                    // A client someone gave with --clientId is kept for them to replace; only its sign-in is over.
+                    _store.SaveTokens(target, null, saved.Scope);
+                    throw new OauthClientException($"{ServerText.Printable(profile.Server.Issuer)} no longer knows the client {ServerText.Printable(saved.ClientId)} you gave with --clientId, so the sign-in to {target} has ended. Ask for a new client id and run bam mcp login --server={target} --clientId=<id>, or run bam mcp logout to let bam register.", ex.Status, ex.Error);
                 }
                 catch (OauthClientException ex) when (ex.Error == "invalid_client")
                 {
