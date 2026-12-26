@@ -74,9 +74,9 @@ namespace Bam.Tests.Unit
                     server.RevokeRefreshTokens();
                     string ended = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
                     string afterEnded = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
-                    bool loggedOut = command.Logout(null);
+                    string loggedOut = command.Logout(null);
                     bool folderGone = !Directory.Exists(store.FolderFor(StandInMcpServer.Resource));
-                    bool secondLogout = command.Logout(StandInMcpServer.Resource);
+                    string secondLogout = command.Logout(StandInMcpServer.Resource);
                     return new EndedOutcome(noServer, notSignedIn, ended, afterEnded, loggedOut, folderGone, secondLogout, store.DefaultServer() is null);
                 })
                 .TheTest
@@ -86,8 +86,8 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"with no sign-in it names the login command ({outcome.NotSignedIn})", outcome.NotSignedIn.Contains("bam mcp login --server=https://other.test/mcp", StringComparison.Ordinal));
                     because.ItsTrue($"a refused refresh token says the sign-in ended ({outcome.Ended})", outcome.Ended.Contains("has ended", StringComparison.Ordinal));
                     because.ItsTrue($"and it's forgotten, so the next command says sign in ({outcome.AfterEnded})", outcome.AfterEnded.Contains("aren't signed in", StringComparison.Ordinal));
-                    because.ItsTrue("logout forgets the server", outcome.LoggedOut && outcome.FolderGone);
-                    because.ItsTrue("a second logout has nothing to forget", !outcome.SecondLogout);
+                    because.ItsTrue($"logout forgets the server and names the issuer it signed in with ({outcome.LoggedOut})", outcome.FolderGone && outcome.LoggedOut.Contains("disconnect bam CLI under Connected apps on https://id.test.", StringComparison.Ordinal) && !outcome.LoggedOut.Contains("whoiam", StringComparison.Ordinal));
+                    because.ItsTrue($"a second logout has nothing to forget ({outcome.SecondLogout})", outcome.SecondLogout == "There was no sign-in to forget.");
                     because.ItsTrue("and the default server is cleared", outcome.DefaultCleared);
                 })
                 .SoBeHappy()
@@ -322,6 +322,51 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void PrintEveryToolAnswerAndSayWhatToDoForAForgottenGivenClient()
+        {
+            When.A<McpCommandScenario>("prints empty, error, non-text and brace-holding answers as they are, and names --clientId when a given client's sign-in has ended (bamtk#541)", (scenario) =>
+                {
+                    StringWriter printed = new StringWriter();
+                    McpCommand writer = new McpCommand(new StandInMcpServer(TimeProvider.System), new StandInBrowser(new StandInMcpServer(TimeProvider.System)), TimeProvider.System, new McpCredentialStore(TempRoot()), printed);
+                    writer.WriteResult(new McpToolResult(false, new List<McpContent>()));
+                    writer.WriteResult(new McpToolResult(false, new List<McpContent> { new McpContent("text", "") }));
+                    writer.WriteResult(new McpToolResult(true, new List<McpContent> { new McpContent("text", "  ") }));
+                    writer.WriteResult(new McpToolResult(false, new List<McpContent> { new McpContent("text", "{\"a\":1} {0} {x}"), new McpContent("image", null) }));
+                    string answers = printed.ToString().Replace(Environment.NewLine, "\n", StringComparison.Ordinal);
+
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    server.PreRegister("operator-bam");
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    StringWriter callOutput = new StringWriter();
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, callOutput) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    command.CallAsync(null, "directory_list", McpCommand.SplitArguments("path=notes")).GetAwaiter().GetResult();
+                    server.ForgetClients();
+                    Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    string notSignedIn = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    string timedOut = Catch(() => new McpCommand(server, new StandInBrowser(server) { Closes = true }, TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string kept = store.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+                    return new AnswerOutcome(answers, callOutput.ToString(), notSignedIn, timedOut, kept);
+                })
+                .TheTest
+                .ShouldPass<AnswerOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"no content, or only blank text, says the tool returned none ({outcome.Answers})", outcome.Answers.StartsWith("(The tool returned no text.)\n(The tool returned no text.)\n", StringComparison.Ordinal));
+                    because.ItsTrue("a blank error says so", outcome.Answers.Contains("\n(The tool reported an error with no text.)\n", StringComparison.Ordinal));
+                    because.ItsTrue("braces print as they are, never as a format", outcome.Answers.Contains("\n{\"a\":1} {0} {x}\n", StringComparison.Ordinal));
+                    because.ItsTrue("content that isn't text names its type", outcome.Answers.EndsWith("(image content)\n", StringComparison.Ordinal));
+                    because.ItsTrue($"the call says how long an approval may take ({outcome.CallOutput})", outcome.CallOutput.Contains("for up to 5 minutes", StringComparison.Ordinal) && !outcome.CallOutput.Contains("the server gives up", StringComparison.Ordinal));
+                    because.ItsTrue($"after a given client's sign-in ends, tools names --clientId and logout ({outcome.NotSignedIn})", outcome.NotSignedIn.Contains("operator-bam", StringComparison.Ordinal) && outcome.NotSignedIn.Contains("--clientId=<new id>", StringComparison.Ordinal) && outcome.NotSignedIn.Contains("bam mcp logout", StringComparison.Ordinal));
+                    because.ItsTrue($"a login that times out with it says the same ({outcome.TimedOut})", outcome.TimedOut.Contains("didn't come back", StringComparison.Ordinal) && outcome.TimedOut.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.TimedOut.Contains("bam mcp logout", StringComparison.Ordinal));
+                    because.ItsTrue($"and the given client is still kept ({outcome.Kept})", outcome.Kept == "operator-bam");
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void RunOneCommandAtATimePerServerAndPrintToolTextSafely()
         {
             When.A<McpCommandScenario>("waits for another command holding the server's sign-in, gives up after the limit, and strips escapes from tool text", (scenario) =>
@@ -440,7 +485,7 @@ namespace Bam.Tests.Unit
         private sealed record SignInOutcome(string Granted, string Requested, int Registrations, int Refreshes, string Tools, string? CallText, string? DefaultServer,
             bool AccessTokenSaved, bool RefreshSaved, bool SecretPrinted, string? SecondScope, int SessionsClosed);
 
-        private sealed record EndedOutcome(string NoServer, string NotSignedIn, string Ended, string AfterEnded, bool LoggedOut, bool FolderGone, bool SecondLogout, bool DefaultCleared);
+        private sealed record EndedOutcome(string NoServer, string NotSignedIn, string Ended, string AfterEnded, string LoggedOut, bool FolderGone, string SecondLogout, bool DefaultCleared);
 
         private sealed record RotationOutcome(string Call, int RefreshesDuringCall, bool SavedIsLatest, string Next);
 
@@ -451,6 +496,8 @@ namespace Bam.Tests.Unit
         private sealed record RecoveryOutcome(string RefreshForgotten, bool DroppedOnRefresh, int RegistrationsAfterRefresh, string LoginForgotten, string Relogin, int RegistrationsAfterLogin, string Moved, int OtherTokenPosts);
 
         private sealed record RepeatLoginOutcome(string Declined, string AfterDeclined, string Closed, string ClosedOutput, string AfterClosed, int Registrations, bool ClientKeptAfterDecline, string PlainLogin, int GivenRegistrations, string GivenClient, string MovedGiven, string Duplicate);
+
+        private sealed record AnswerOutcome(string Answers, string CallOutput, string NotSignedIn, string TimedOut, string Kept);
 
         private sealed record GivenClientOutcome(string Typo, string AfterTypo, string ClientAfterTypo, string Forgotten, string KeptClient, bool TokenCleared);
 
