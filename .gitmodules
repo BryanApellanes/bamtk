@@ -139,3 +139,6 @@
 [submodule "submodules/bam.admin"]
 	path = submodules/bam.admin
 	url = git@github.com:BryanApellanes/bam.admin.git
+[submodule "submodules/bam.consensus"]
+	path = submodules/bam.consensus
+	url = git@github.com:BryanApellanes/bam.consensus.git
