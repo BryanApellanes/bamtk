@@ -32,6 +32,7 @@
     <ProjectReference Include="..\submodules\bam.command\bam.command\bam.command.csproj" />
     <ProjectReference Include="..\submodules\bam.generators\bam.generators.client\bam.generators.client.csproj" />
     <ProjectReference Include="..\submodules\bam.generators\bam.generators.decorators\bam.generators.decorators.csproj" />
+    <ProjectReference Include="..\submodules\bam.protocol\bam.protocol.client\bam.protocol.client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

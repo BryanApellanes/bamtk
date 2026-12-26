@@ -1,0 +1,459 @@
+using Bam.DependencyInjection;
+using Bam.Mcp;
+using Bam.Protocol.Client.Mcp;
+using Bam.Protocol.Client.Oauth;
+using Bam.Test;
+using Bam.Tests.TestClasses;
+
+namespace Bam.Tests.Unit
+{
+    [UnitTestMenu("McpCommand should")]
+    public class McpCommandShould : UnitTestMenuContainer
+    {
+        public McpCommandShould(ServiceRegistry serviceRegistry) : base(serviceRegistry)
+        {
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SignInOnceThenListAndCallToolsWithTheSavedSignIn()
+        {
+            When.A<McpCommandScenario>("signs in, keeps the client id, key and refresh token, and uses them for tools and call (bambot#476)", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    StringWriter output = new StringWriter();
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, output) { SignInTimeout = TimeSpan.FromSeconds(20) };
+
+                    string granted = command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+                    string requested = server.LastScopeRequested ?? string.Empty;
+                    IReadOnlyList<McpTool> tools = command.ToolsAsync(null).GetAwaiter().GetResult();
+                    McpToolResult call = command.CallAsync(null, "directory_list", McpCommand.SplitArguments("path=notes")).GetAwaiter().GetResult();
+                    command.LoginAsync(StandInMcpServer.Resource, "mcp:read mcp:write").GetAwaiter().GetResult();
+
+                    string saved = string.Join("\n", Directory.GetFiles(store.FolderFor(StandInMcpServer.Resource)).Select(File.ReadAllText));
+                    string latestRefresh = File.ReadAllText(Directory.GetFiles(store.FolderFor(StandInMcpServer.Resource)).Single(path => Path.GetFileName(path).StartsWith("refresh-token", StringComparison.Ordinal)));
+                    bool accessTokenSaved = server.IssuedSecrets.Where(secret => secret.StartsWith("at-", StringComparison.Ordinal)).Any(secret => saved.Contains(secret, StringComparison.Ordinal));
+                    bool secretPrinted = server.IssuedSecrets.Any(secret => output.ToString().Contains(secret, StringComparison.Ordinal));
+                    return new SignInOutcome(granted, requested, server.Registrations, server.Refreshes, string.Join(",", tools.Select(tool => tool.Name)),
+                        call.Content.Single().Text, store.DefaultServer()?.ToString(), accessTokenSaved, latestRefresh.StartsWith("rt-", StringComparison.Ordinal), secretPrinted, server.LastScopeRequested, server.SessionsClosed);
+                })
+                .TheTest
+                .ShouldPass<SignInOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"the default sign-in asks for mcp:read and a refresh token ({outcome.Requested})", outcome.Requested == "mcp:read offline_access");
+                    because.ItsTrue($"and is granted it ({outcome.Granted})", outcome.Granted == "mcp:read offline_access");
+                    because.ItsTrue($"it registers once, even across two sign-ins ({outcome.Registrations})", outcome.Registrations == 1);
+                    because.ItsTrue($"each later command refreshes with the saved refresh token ({outcome.Refreshes})", outcome.Refreshes == 2);
+                    because.ItsTrue($"the tools are listed ({outcome.Tools})", outcome.Tools == "directory_list,file_read");
+                    because.ItsTrue($"the call goes to the default server ({outcome.CallText})", outcome.CallText == "directory_list notes");
+                    because.ItsTrue("the server becomes the default", outcome.DefaultServer == StandInMcpServer.Resource.ToString());
+                    because.ItsTrue("no access token is saved", !outcome.AccessTokenSaved);
+                    because.ItsTrue("the rotated refresh token is saved", outcome.RefreshSaved);
+                    because.ItsTrue("no token is printed", !outcome.SecretPrinted);
+                    because.ItsTrue($"a later sign-in can ask for more scopes ({outcome.SecondScope})", outcome.SecondScope == "mcp:read mcp:write offline_access");
+                    because.ItsTrue($"each command closes the MCP session it opened ({outcome.SessionsClosed})", outcome.SessionsClosed == 2);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SaySignInWhenThereIsNoSignInOrItHasEnded()
+        {
+            When.A<McpCommandScenario>("says how to sign in when there is no server, no sign-in, or the refresh token was refused, and signs out", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    string noServer = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    string notSignedIn = Catch(() => command.ToolsAsync(new Uri("https://other.test/mcp")).GetAwaiter().GetResult());
+
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+                    server.RevokeRefreshTokens();
+                    string ended = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    string afterEnded = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    bool loggedOut = command.Logout(null);
+                    bool folderGone = !Directory.Exists(store.FolderFor(StandInMcpServer.Resource));
+                    bool secondLogout = command.Logout(StandInMcpServer.Resource);
+                    return new EndedOutcome(noServer, notSignedIn, ended, afterEnded, loggedOut, folderGone, secondLogout, store.DefaultServer() is null);
+                })
+                .TheTest
+                .ShouldPass<EndedOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"with no server it says sign in first ({outcome.NoServer})", outcome.NoServer.Contains("Sign in first", StringComparison.Ordinal));
+                    because.ItsTrue($"with no sign-in it names the login command ({outcome.NotSignedIn})", outcome.NotSignedIn.Contains("bam mcp login --server=https://other.test/mcp", StringComparison.Ordinal));
+                    because.ItsTrue($"a refused refresh token says the sign-in ended ({outcome.Ended})", outcome.Ended.Contains("has ended", StringComparison.Ordinal));
+                    because.ItsTrue($"and it's forgotten, so the next command says sign in ({outcome.AfterEnded})", outcome.AfterEnded.Contains("aren't signed in", StringComparison.Ordinal));
+                    because.ItsTrue("logout forgets the server", outcome.LoggedOut && outcome.FolderGone);
+                    because.ItsTrue("a second logout has nothing to forget", !outcome.SecondLogout);
+                    because.ItsTrue("and the default server is cleared", outcome.DefaultCleared);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SaveARefreshTokenRotatedDuringACommand()
+        {
+            When.A<McpCommandScenario>("saves a refresh token that rotates partway through a command, so the next command can still refresh", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+
+                    // A 90-second token can't stay good for a call that may run 5 minutes, so the call refreshes again inside the command.
+                    server.ExpiresIn = 90;
+                    int before = server.Refreshes;
+                    string call = Catch(() => command.CallAsync(null, "directory_list", McpCommand.SplitArguments("path=notes")).GetAwaiter().GetResult().Content.Single().Text ?? string.Empty);
+                    int duringCall = server.Refreshes - before;
+                    string saved = File.ReadAllText(Directory.GetFiles(store.FolderFor(StandInMcpServer.Resource)).Single(path => Path.GetFileName(path).StartsWith("refresh-token", StringComparison.Ordinal)));
+                    bool savedIsLatest = server.LastRefreshToken is not null && saved.Contains(server.LastRefreshToken, StringComparison.Ordinal);
+                    server.ExpiresIn = 600;
+                    string next = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+                    return new RotationOutcome(call, duringCall, savedIsLatest, next);
+                })
+                .TheTest
+                .ShouldPass<RotationOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"the call works ({outcome.Call})", outcome.Call == "directory_list notes");
+                    because.ItsTrue($"and refreshed more than once inside the command ({outcome.RefreshesDuringCall})", outcome.RefreshesDuringCall > 1);
+                    because.ItsTrue("the refresh token saved is the last one issued", outcome.SavedIsLatest);
+                    because.ItsTrue($"so the next command still refreshes and lists the tools ({outcome.Next})", outcome.Next == "directory_list,file_read");
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void RecoverWhenTheIssuerForgetsTheClientOrTheServerMoves()
+        {
+            When.A<McpCommandScenario>("forgets a client the issuer no longer knows, and never sends the refresh token to another issuer", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+
+                    // The issuer forgets the client: a refresh says so and the client is dropped, so the next login registers.
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+                    server.ForgetClients();
+                    string refreshForgotten = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    bool droppedOnRefresh = store.Read(StandInMcpServer.Resource) is null;
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+                    int registrationsAfterRefresh = server.Registrations;
+
+                    // The issuer forgets the client and the person runs login first: that sign-in fails, the client is dropped, and the next one registers.
+                    server.ForgetClients();
+                    McpCommand quick = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) };
+                    string loginForgotten = Catch(() => quick.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string relogin = Catch(() => command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    int registrationsAfterLogin = server.Registrations;
+
+                    // The resource now names another issuer: nothing is sent there, and login registers afresh with it.
+                    server.AuthorizationServer = "https://other.test";
+                    string moved = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    int otherPosts = server.OtherTokenPosts;
+                    server.AuthorizationServer = "https://id.test";
+                    return new RecoveryOutcome(refreshForgotten, droppedOnRefresh, registrationsAfterRefresh, loginForgotten, relogin, registrationsAfterLogin, moved, otherPosts);
+                })
+                .TheTest
+                .ShouldPass<RecoveryOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a refresh refused as invalid_client says the issuer no longer knows the client ({outcome.RefreshForgotten})", outcome.RefreshForgotten.Contains("no longer knows bam's client", StringComparison.Ordinal) && outcome.RefreshForgotten.Contains("bam mcp login", StringComparison.Ordinal));
+                    because.ItsTrue("and the client is forgotten", outcome.DroppedOnRefresh);
+                    because.ItsTrue($"so the next login registers again ({outcome.RegistrationsAfterRefresh})", outcome.RegistrationsAfterRefresh == 2);
+                    because.ItsTrue($"a login that reuses a forgotten client fails and says login again registers afresh ({outcome.LoginForgotten})", outcome.LoginForgotten.Contains("registers afresh", StringComparison.Ordinal));
+                    because.ItsTrue($"and the next login registers and signs in ({outcome.Relogin}, {outcome.RegistrationsAfterLogin})", outcome.Relogin.StartsWith("mcp:read", StringComparison.Ordinal) && outcome.RegistrationsAfterLogin == 3);
+                    because.ItsTrue($"a moved issuer is refused before refreshing ({outcome.Moved})", outcome.Moved.Contains("now signs in with https://other.test", StringComparison.Ordinal));
+                    because.ItsTrue($"and nothing reaches the other issuer's token endpoint ({outcome.OtherTokenPosts})", outcome.OtherTokenPosts == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void UseAPreRegisteredClientAndPrintServerTextSafely()
+        {
+            When.A<McpCommandScenario>("signs in with a pre-registered client id, and prints the issuer and scope without escapes", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    server.PreRegister("operator-bam");
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    StringWriter output = new StringWriter();
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, output) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    string savedClient = store.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+                    string tools = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+
+                    StandInMcpServer hostile = new StandInMcpServer(TimeProvider.System) { AuthorizationServer = "https://id.test/x\u001b[2K\rwhoiam", ScopeSuffix = "\u001b]52;c;cHduZWQ=\u0007" };
+                    StringWriter hostileOutput = new StringWriter();
+                    McpCommand hostileCommand = new McpCommand(hostile, new StandInBrowser(hostile), TimeProvider.System, new McpCredentialStore(TempRoot()), hostileOutput) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    string hostileLogin = Catch(() => hostileCommand.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    return new PreRegisteredOutcome(server.Registrations, savedClient, tools, output.ToString(), hostileOutput.ToString(), hostileLogin.StartsWith("mcp:read", StringComparison.Ordinal));
+                })
+                .TheTest
+                .ShouldPass<PreRegisteredOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a given client id isn't registered again ({outcome.Registrations})", outcome.Registrations == 0);
+                    because.ItsTrue($"it's the client saved ({outcome.SavedClient})", outcome.SavedClient == "operator-bam");
+                    because.ItsTrue($"and later commands use it ({outcome.Tools})", outcome.Tools == "directory_list,file_read");
+                    because.ItsTrue("login says which client it used", outcome.Output.Contains("Using client operator-bam", StringComparison.Ordinal));
+                    because.ItsTrue("the hostile server's sign-in went all the way through", outcome.HostileSignedIn && outcome.HostileOutput.Contains("signs in with", StringComparison.Ordinal) && outcome.HostileOutput.Contains("Signed in to", StringComparison.Ordinal));
+                    because.ItsTrue($"a hostile issuer and scope print without control characters ({outcome.HostileOutput.Replace("\u001b", "<ESC>").Replace("\u0007", "<BEL>")})", !outcome.HostileOutput.Replace(Environment.NewLine, "\n").Any(c => c == '\u001b' || c == '\u0007' || c == '\r'));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void KeepAWorkingSignInWhenARepeatLoginFailsAndNeverReplaceAGivenClient()
+        {
+            When.A<McpCommandScenario>("keeps a working sign-in when a repeat login is declined or abandoned, and never swaps a --clientId client for a registered one", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+
+                    McpCommand denying = new McpCommand(server, new StandInBrowser(server) { Deny = true }, TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    string declined = Catch(() => denying.LoginAsync(StandInMcpServer.Resource, "mcp:read mcp:write").GetAwaiter().GetResult());
+                    string afterDeclined = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+
+                    StringWriter closingOutput = new StringWriter();
+                    McpCommand closing = new McpCommand(server, new StandInBrowser(server) { Closes = true }, TimeProvider.System, store, closingOutput) { SignInTimeout = TimeSpan.FromSeconds(1) };
+                    string closed = Catch(() => closing.LoginAsync(StandInMcpServer.Resource, "mcp:read mcp:write").GetAwaiter().GetResult());
+                    string afterClosed = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+                    int registrations = server.Registrations;
+
+                    // With no refresh token to try, a declined login still keeps the client: the server's answer shows it knows it.
+                    server.RevokeRefreshTokens();
+                    Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    Catch(() => denying.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    bool clientKeptAfterDecline = store.Read(StandInMcpServer.Resource) is not null;
+
+                    // A client given with --clientId: failed logins without it keep it, and a plain login reuses it.
+                    string givenRoot = TempRoot();
+                    StandInMcpServer operated = new StandInMcpServer(TimeProvider.System);
+                    operated.PreRegister("operator-bam");
+                    McpCredentialStore givenStore = new McpCredentialStore(givenRoot);
+                    new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated) { Deny = true }, TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated) { Closes = true }, TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    operated.RevokeRefreshTokens();
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()).ToolsAsync(null).GetAwaiter().GetResult());
+                    Catch(() => new McpCommand(operated, new StandInBrowser(operated) { Closes = true }, TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string plainLogin = Catch(() => new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string givenClient = givenStore.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+                    operated.AuthorizationServer = "https://other.test";
+                    string movedGiven = Catch(() => new McpCommand(operated, new StandInBrowser(operated), TimeProvider.System, givenStore, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }
+                        .LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string duplicate = Catch(() => McpCommand.ParseToolArguments("{\"a\":1,\"a\":2}"));
+                    return new RepeatLoginOutcome(declined, afterDeclined, closed, closingOutput.ToString(), afterClosed, registrations, clientKeptAfterDecline, plainLogin, operated.Registrations, givenClient, movedGiven, duplicate);
+                })
+                .TheTest
+                .ShouldPass<RepeatLoginOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a declined login says so, without the registers-afresh hint ({outcome.Declined})", outcome.Declined.Contains("access_denied", StringComparison.Ordinal) && !outcome.Declined.Contains("registers afresh", StringComparison.Ordinal));
+                    because.ItsTrue($"and the earlier sign-in still works ({outcome.AfterDeclined})", outcome.AfterDeclined == "directory_list,file_read");
+                    because.ItsTrue($"an abandoned login times out ({outcome.Closed})", outcome.Closed.Contains("didn't come back", StringComparison.Ordinal));
+                    because.ItsTrue("and says the earlier sign-in is kept", outcome.ClosedOutput.Contains("still works and is kept", StringComparison.Ordinal));
+                    because.ItsTrue($"so tools still work ({outcome.AfterClosed})", outcome.AfterClosed == "directory_list,file_read");
+                    because.ItsTrue($"and nothing registered again ({outcome.Registrations})", outcome.Registrations == 1);
+                    because.ItsTrue("with no refresh token, a declined login still keeps the client", outcome.ClientKeptAfterDecline);
+                    because.ItsTrue($"a plain login after failed ones reuses the given client ({outcome.PlainLogin}, {outcome.GivenRegistrations}, {outcome.GivenClient})", outcome.PlainLogin.StartsWith("mcp:read", StringComparison.Ordinal) && outcome.GivenRegistrations == 0 && outcome.GivenClient == "operator-bam");
+                    because.ItsTrue($"a given client for a moved issuer asks for --clientId again rather than registering ({outcome.MovedGiven})", outcome.MovedGiven.Contains("--clientId again", StringComparison.Ordinal));
+                    because.ItsTrue($"JSON --args naming an argument twice is refused ({outcome.Duplicate})", outcome.Duplicate == "--args names an argument twice.");
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void KeepAGivenClientTheIssuerForgotAndSaveANewOneOnlyAfterItSignsIn()
+        {
+            When.A<McpCommandScenario>("keeps a --clientId client the issuer forgot, and saves a newly given client only once its sign-in succeeds", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+
+                    // A mistyped --clientId: the sign-in page doesn't know it and never comes back.
+                    McpCommand quick = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) };
+                    string typo = Catch(() => quick.LoginAsync(StandInMcpServer.Resource, null, "operator-bma").GetAwaiter().GetResult());
+                    string afterTypo = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+                    string clientAfterTypo = store.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+
+                    // A given client the issuer later forgets is kept, with only its sign-in ended.
+                    server.PreRegister("operator-bam");
+                    command.LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    server.ForgetClients();
+                    string forgotten = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    McpCredentials? kept = store.Read(StandInMcpServer.Resource);
+                    string keptClient = kept?.ClientId ?? "none";
+                    bool tokenCleared = kept is not null && kept.RefreshToken is null;
+                    kept?.Key.Dispose();
+                    return new GivenClientOutcome(typo, afterTypo, clientAfterTypo, forgotten, keptClient, tokenCleared);
+                })
+                .TheTest
+                .ShouldPass<GivenClientOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a login with an unknown --clientId fails ({outcome.Typo})", outcome.Typo.Contains("didn't come back", StringComparison.Ordinal));
+                    because.ItsTrue($"and the earlier sign-in still works ({outcome.AfterTypo})", outcome.AfterTypo == "directory_list,file_read");
+                    because.ItsTrue($"and the mistyped id isn't saved ({outcome.ClientAfterTypo})", outcome.ClientAfterTypo == "dyn_1");
+                    because.ItsTrue($"a forgotten --clientId client asks for a new id or logout ({outcome.Forgotten})", outcome.Forgotten.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.Forgotten.Contains("bam mcp logout", StringComparison.Ordinal));
+                    because.ItsTrue($"and the client is kept ({outcome.KeptClient})", outcome.KeptClient == "operator-bam");
+                    because.ItsTrue("with its refresh token cleared", outcome.TokenCleared);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void RunOneCommandAtATimePerServerAndPrintToolTextSafely()
+        {
+            When.A<McpCommandScenario>("waits for another command holding the server's sign-in, gives up after the limit, and strips escapes from tool text", (scenario) =>
+                {
+                    McpCredentialStore store = new McpCredentialStore(TempRoot());
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { LockTimeout = TimeSpan.FromMilliseconds(300) };
+                    string blocked;
+                    using (store.LockAsync(StandInMcpServer.Resource, TimeSpan.FromSeconds(5), CancellationToken.None).GetAwaiter().GetResult())
+                    {
+                        blocked = Catch(() => command.ToolsAsync(StandInMcpServer.Resource).GetAwaiter().GetResult());
+                    }
+
+                    string afterRelease = Catch(() => command.ToolsAsync(StandInMcpServer.Resource).GetAwaiter().GetResult());
+                    string printed = McpCommand.PrintableToolText("line one\u001b]0;owned\u0007\r\n\tline\u202Etwo");
+                    return new LockOutcome(blocked, afterRelease, printed);
+                })
+                .TheTest
+                .ShouldPass<LockOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a second command for the same server waits, then says why ({outcome.Blocked})", outcome.Blocked.Contains("still using the sign-in", StringComparison.Ordinal));
+                    because.ItsTrue($"and once the lock is let go it runs ({outcome.AfterRelease})", outcome.AfterRelease.Contains("aren't signed in", StringComparison.Ordinal));
+                    because.ItsTrue($"tool text keeps its lines and tabs but not escapes ({outcome.Printed})", outcome.Printed == "line one]0;owned\n\tlinetwo");
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest]
+        public void ReadServersAndArguments()
+        {
+            When.A<McpCommandScenario>("accepts https MCP URLs (http on loopback) and splits ;-separated arguments", (scenario) =>
+                {
+                    Dictionary<string, string> servers = new Dictionary<string, string>();
+                    foreach (string value in new[] { "https://dev.bambot.net/mcp", "http://127.0.0.1:5000/mcp", "http://dev.bambot.net/mcp", "https://u:p@dev.bambot.net/mcp", "https://dev.bambot.net/mcp?x=1", "dev.bambot.net/mcp", " " })
+                    {
+                        servers[value] = Catch(() => McpCommand.ParseServer(value)?.ToString() ?? "null");
+                    }
+
+                    string split = string.Join("|", McpCommand.SplitArguments(" path=notes ; depth=2;;filter={\"ext\":\"md\"} "));
+                    McpCredentialStore store = new McpCredentialStore(TempRoot());
+                    string folder = Path.GetFileName(store.FolderFor(new Uri("https://dev.bambot.net:8443/a/mcp")));
+                    string loopbackV6 = Path.GetFileName(store.FolderFor(new Uri("http://[::1]:5000/mcp")));
+                    bool alikeApart = store.FolderFor(new Uri("https://h.test/a/mcp")) != store.FolderFor(new Uri("https://h.test/a_mcp"));
+                    string json = McpCommand.ParseToolArguments("{\"content\":\" int x; \",\"n\":2}").ToJsonString();
+                    string pairs = McpCommand.ParseToolArguments("path=notes;depth=2").ToJsonString();
+                    string badJson = Catch(() => McpCommand.ParseToolArguments("{not json"));
+                    string noName = Catch(() => McpCommand.ParseToolArguments("=x"));
+                    return new ParseOutcome(servers, split, folder, loopbackV6, alikeApart, json, pairs, badJson, noName);
+                })
+                .TheTest
+                .ShouldPass<ParseOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue("an https URL is accepted", outcome.Servers["https://dev.bambot.net/mcp"] == "https://dev.bambot.net/mcp");
+                    because.ItsTrue("http on loopback is accepted", outcome.Servers["http://127.0.0.1:5000/mcp"] == "http://127.0.0.1:5000/mcp");
+                    because.ItsTrue("plain http elsewhere is refused", outcome.Servers["http://dev.bambot.net/mcp"].Contains("isn't an https URL", StringComparison.Ordinal));
+                    because.ItsTrue("user info is refused", outcome.Servers["https://u:p@dev.bambot.net/mcp"].Contains("isn't an https URL", StringComparison.Ordinal));
+                    because.ItsTrue("a query is refused", outcome.Servers["https://dev.bambot.net/mcp?x=1"].Contains("isn't an https URL", StringComparison.Ordinal));
+                    because.ItsTrue("a bare host is refused", outcome.Servers["dev.bambot.net/mcp"].Contains("isn't an https URL", StringComparison.Ordinal));
+                    because.ItsTrue($"a blank --server= is refused, not read as the default ({outcome.Servers[" "]})", outcome.Servers[" "].Contains("isn't an https URL", StringComparison.Ordinal));
+                    because.ItsTrue($"arguments split on ; and trim ({outcome.Split})", outcome.Split == "path=notes|depth=2|filter={\"ext\":\"md\"}");
+                    because.ItsTrue($"a server's folder names its host, port and path, then a hash ({outcome.Folder})", outcome.Folder.StartsWith("dev.bambot.net_8443_a_mcp-", StringComparison.Ordinal) && outcome.Folder.Length == "dev.bambot.net_8443_a_mcp-".Length + 8);
+                    because.ItsTrue($"an IPv6 loopback folder has only safe characters ({outcome.LoopbackV6})", outcome.LoopbackV6.All(c => char.IsAsciiLetterOrDigit(c) || c == '.' || c == '-' || c == '_'));
+                    because.ItsTrue("servers whose names read alike get different folders", outcome.AlikeApart);
+                    because.ItsTrue($"--args as a JSON object is sent exactly, ; and spaces kept ({outcome.Json})", outcome.Json == "{\"content\":\" int x; \",\"n\":2}");
+                    because.ItsTrue($"name=value pairs still work ({outcome.Pairs})", outcome.Pairs == "{\"path\":\"notes\",\"depth\":2}");
+                    because.ItsTrue($"a value starting with {{ that isn't JSON is refused ({outcome.BadJson})", outcome.BadJson.StartsWith("--args starts with { but isn't a JSON object", StringComparison.Ordinal));
+                    because.ItsTrue($"a pair with no name is refused ({outcome.NoName})", outcome.NoName.Contains("isn't name=value", StringComparison.Ordinal));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        private static string TempRoot()
+        {
+            // The folders hold test keys: clear out any an earlier run left behind, then make a fresh one.
+            string parent = Path.Combine(Path.GetTempPath(), "bam-mcp-tests");
+            if (Directory.Exists(parent))
+            {
+                foreach (string stale in Directory.GetDirectories(parent).Where(path => Directory.GetLastWriteTimeUtc(path) < DateTime.UtcNow.AddHours(-1)))
+                {
+                    try
+                    {
+                        Directory.Delete(stale, true);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+
+            string root = Path.Combine(parent, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            return root;
+        }
+
+        private static string Catch(Func<object> action)
+        {
+            try
+            {
+                return action().ToString() ?? string.Empty;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        public sealed class McpCommandScenario
+        {
+        }
+
+        private sealed record SignInOutcome(string Granted, string Requested, int Registrations, int Refreshes, string Tools, string? CallText, string? DefaultServer,
+            bool AccessTokenSaved, bool RefreshSaved, bool SecretPrinted, string? SecondScope, int SessionsClosed);
+
+        private sealed record EndedOutcome(string NoServer, string NotSignedIn, string Ended, string AfterEnded, bool LoggedOut, bool FolderGone, bool SecondLogout, bool DefaultCleared);
+
+        private sealed record RotationOutcome(string Call, int RefreshesDuringCall, bool SavedIsLatest, string Next);
+
+        private sealed record LockOutcome(string Blocked, string AfterRelease, string Printed);
+
+        private sealed record ParseOutcome(Dictionary<string, string> Servers, string Split, string Folder, string LoopbackV6, bool AlikeApart, string Json, string Pairs, string BadJson, string NoName);
+
+        private sealed record RecoveryOutcome(string RefreshForgotten, bool DroppedOnRefresh, int RegistrationsAfterRefresh, string LoginForgotten, string Relogin, int RegistrationsAfterLogin, string Moved, int OtherTokenPosts);
+
+        private sealed record RepeatLoginOutcome(string Declined, string AfterDeclined, string Closed, string ClosedOutput, string AfterClosed, int Registrations, bool ClientKeptAfterDecline, string PlainLogin, int GivenRegistrations, string GivenClient, string MovedGiven, string Duplicate);
+
+        private sealed record GivenClientOutcome(string Typo, string AfterTypo, string ClientAfterTypo, string Forgotten, string KeptClient, bool TokenCleared);
+
+        private sealed record PreRegisteredOutcome(int Registrations, string SavedClient, string Tools, string Output, string HostileOutput, bool HostileSignedIn);
+    }
+}
