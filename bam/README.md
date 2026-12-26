@@ -53,6 +53,7 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 - `bam.command` -- command brokering, parsing, and execution infrastructure (`BamCommandContext`, `CommandBroker`, `ProcessCommandContextResolver`, etc.)
 - `bam.generators.client` -- the service-client generator behind `bam generate service-client`
 - `bam.generators.decorators` -- the decorator generator behind `bam generate decorator`
+- `bam.catalog` -- the catalog model and rules behind `bam catalog check`
 - `bam.protocol.client` -- the OAuth and MCP client behind `bam mcp`
 
 ### Package References
@@ -101,6 +102,18 @@ bam mcp logout
 What's kept between runs, per server, is under `~/.bam/mcp`: the client id, the DPoP key the tokens are bound to, the refresh token, and the issuer and exact server URL they belong to. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Anyone with a copy of the folder can act as you until the grant ends. Access tokens are never written down; each run refreshes.
 - If the server's metadata names a different authorization server than the one you signed in with, `tools` and `call` send nothing and ask you to sign in again, and `login` registers afresh with that server.
 - If the authorization server no longer knows `bam`'s client (whoiam.is forgets one unused for 30 days), the next command says so and forgets it, so `login` registers again. A `login` that reuses such a client fails, because the sign-in page never comes back; it forgets the client too, so running `login` again works. A `login` that fails for any other reason (Deny, a closed tab) keeps a sign-in that still works. A client given with `--clientId` is never forgotten or replaced: if the authorization server stops knowing it, `bam` says to get a new id or to `logout` and let `bam` register. A `login --clientId` is saved only once its sign-in succeeds. One `bam mcp` command at a time runs against a server, so two can't spend the same refresh token. Text from the server is printed with escape sequences and direction overrides removed, and a redirect from the server is refused rather than followed.
+
+### Checking a catalog
+`bam catalog check` reads a `catalog.json` the way a host does, with bam.catalog's `FileCatalogSource` and `CatalogRules` (`submodules/bam.catalog/README.md`), and says whether it's sound (bamtk#517, story 4 of threeheadz-tracker#94).
+
+```bash
+bam catalog check --file=catalog/catalog.json
+```
+
+- A sound catalog prints one line saying what it holds, for example `... is sound: 21 applications, 9 products, 7 SKUs, 3 bundles and 18 domains.`, and exits 0.
+- A broken one prints `... has N problems:` and one `- subject: what's wrong` line per problem, then a one-line summary, and exits 1. That covers a missing file, a file that isn't JSON, an unknown or repeated key, and every rule finding: a duplicate handle, a link to an entry that doesn't exist, a reserved name, a bad value.
+- `--file` can be relative to the current folder, and can be given as `--file <path>` too.
+- Text from the file is printed with control characters and direction overrides removed, so a hostile file can't send terminal escapes.
 
 ### Defining a new console command
 ```csharp
