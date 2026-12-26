@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Bam.Encryption;
 using Bam.Protocol;
@@ -17,6 +18,8 @@ namespace Bam.Mcp
         private const string RefreshTokenName = "refresh-token";
         private const string ScopeName = "scope";
         private const string DefaultServerName = "default-server";
+        private const string IssuerName = "issuer";
+        private const string ServerName = "server";
 
         private readonly string _root;
 
@@ -31,14 +34,20 @@ namespace Bam.Mcp
         /// <summary>The default folder: <c>mcp</c> under the bam profile.</summary>
         public static string DefaultRoot => Path.Combine(BamProfile.Path, "mcp");
 
-        /// <summary>The folder a server's credentials are kept in.</summary>
+        /// <summary>
+        /// The folder a server's credentials are kept in: its host, port and path with anything but letters, digits, dots
+        /// and hyphens made <c>_</c> (so <c>[::1]</c> is a valid name on Windows), then a hash of the exact URL, so two
+        /// servers whose names read alike never share a folder.
+        /// </summary>
         /// <param name="server">The server's MCP endpoint.</param>
         /// <returns>The folder.</returns>
         public string FolderFor(Uri server)
         {
             ArgumentNullException.ThrowIfNull(server);
-            string name = server.IdnHost + (server.IsDefaultPort ? string.Empty : "_" + server.Port) + server.AbsolutePath.TrimEnd('/').Replace('/', '_');
-            return Path.Combine(_root, name);
+            string readable = server.IdnHost + (server.IsDefaultPort ? string.Empty : "_" + server.Port) + server.AbsolutePath.TrimEnd('/');
+            string safe = new string(readable.Select(c => char.IsAsciiLetterOrDigit(c) || c == '.' || c == '-' ? c : '_').ToArray());
+            string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(server.AbsoluteUri))).Substring(0, 8).ToLowerInvariant();
+            return Path.Combine(_root, safe + "-" + hash);
         }
 
         /// <summary>Reads a server's saved credentials, or null when it has none (or they can't be read).</summary>
@@ -61,19 +70,33 @@ namespace Bam.Mcp
                 return null;
             }
 
-            return new McpCredentials(clientId, key, Text(storage, RefreshTokenName), Text(storage, ScopeName) ?? string.Empty);
+            return new McpCredentials(clientId, key, Text(storage, RefreshTokenName), Text(storage, ScopeName) ?? string.Empty, Text(storage, IssuerName), Text(storage, ServerName));
         }
 
-        /// <summary>Saves a server's client id and key.</summary>
+        /// <summary>
+        /// Saves a server's client id and key, with the issuer that knows the client and the exact server URL, so a later
+        /// command can tell when either has changed.  Anything saved for the server before is forgotten first.
+        /// </summary>
         /// <param name="server">The server's MCP endpoint.</param>
         /// <param name="clientId">The client id.</param>
         /// <param name="key">The DPoP key.</param>
-        public void SaveClient(Uri server, string clientId, DpopProofSigner key)
+        /// <param name="issuer">The authorization server's issuer.</param>
+        public void SaveClient(Uri server, string clientId, DpopProofSigner key, string issuer)
         {
+            ArgumentNullException.ThrowIfNull(server);
             ArgumentNullException.ThrowIfNull(key);
-            FileNamedKeyStorage storage = new FileNamedKeyStorage(FolderFor(server));
+            ArgumentException.ThrowIfNullOrWhiteSpace(issuer);
+            string folder = FolderFor(server);
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+
+            FileNamedKeyStorage storage = new FileNamedKeyStorage(folder);
             Save(storage, ClientIdName, clientId);
             Save(storage, KeyName, key.ToPkcs8());
+            Save(storage, IssuerName, issuer);
+            Save(storage, ServerName, server.AbsoluteUri);
         }
 
         /// <summary>Saves a server's refresh token and granted scopes; an empty refresh token is saved as none.</summary>
@@ -128,11 +151,12 @@ namespace Bam.Mcp
                 {
                     return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
                 }
-                catch (IOException) when (DateTimeOffset.UtcNow < giveUp)
+                // On Windows, opening the file while its last holder is deleting it is refused as access denied; that's a wait too.
+                catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && DateTimeOffset.UtcNow < giveUp)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken).ConfigureAwait(false);
                 }
-                catch (IOException ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
                     throw new Bam.Protocol.Client.Oauth.OauthClientException($"Another bam mcp command is still using the sign-in to {server}. Try again when it finishes.", ex);
                 }
@@ -181,7 +205,9 @@ namespace Bam.Mcp
     /// <param name="Key">The DPoP key.</param>
     /// <param name="RefreshToken">The refresh token, or null when signed out.</param>
     /// <param name="Scope">The scopes last granted.</param>
-    public sealed record McpCredentials(string ClientId, DpopProofSigner Key, string? RefreshToken, string Scope)
+    /// <param name="Issuer">The issuer that knows the client, or null when it wasn't recorded.</param>
+    /// <param name="Server">The exact server URL the client was saved for, or null when it wasn't recorded.</param>
+    public sealed record McpCredentials(string ClientId, DpopProofSigner Key, string? RefreshToken, string Scope, string? Issuer, string? Server)
     {
         /// <summary>A description safe to show.</summary>
         /// <returns>The description.</returns>

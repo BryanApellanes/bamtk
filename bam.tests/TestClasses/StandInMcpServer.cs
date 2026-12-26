@@ -22,6 +22,7 @@ namespace Bam.Tests.TestClasses
         private readonly Dictionary<string, string[]> _codes = new Dictionary<string, string[]>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _accessTokens = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _refreshTokens = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _clients = new HashSet<string>(StringComparer.Ordinal);
         private int _serial;
 
         internal StandInMcpServer(TimeProvider clock)
@@ -47,12 +48,32 @@ namespace Bam.Tests.TestClasses
         /// <summary>The last refresh token issued.</summary>
         internal string? LastRefreshToken { get; private set; }
 
+        /// <summary>The authorization server the resource names; change it to move the resource to another issuer.</summary>
+        internal string AuthorizationServer { get; set; } = "https://id.test";
+
+        /// <summary>Appended to every granted scope in a token reply, to send hostile text.</summary>
+        internal string ScopeSuffix { get; set; } = string.Empty;
+
+        /// <summary>Token requests that reached https://other.test.</summary>
+        internal int OtherTokenPosts { get; private set; }
+
         internal void RevokeRefreshTokens() => _refreshTokens.Clear();
 
-        /// <summary>Plays the sign-in page: issues a code bound to what the authorization request named.</summary>
-        internal string Authorize(IReadOnlyDictionary<string, string> query)
+        /// <summary>Forgets every client, as whoiam.is does with one unused for 30 days.</summary>
+        internal void ForgetClients() => _clients.Clear();
+
+        /// <summary>Registers a client ahead of time, as an operator would.</summary>
+        internal void PreRegister(string clientId) => _clients.Add(clientId);
+
+        /// <summary>Plays the sign-in page: issues a code bound to what the authorization request named, or null for a client it doesn't know (whoiam.is says so on its own page and never redirects).</summary>
+        internal string? Authorize(IReadOnlyDictionary<string, string> query)
         {
             LastScopeRequested = query["scope"];
+            if (!_clients.Contains(query["client_id"]))
+            {
+                return null;
+            }
+
             string code = "code-" + Interlocked.Increment(ref _serial);
             _codes[code] = new[] { query["client_id"], query["redirect_uri"], query["code_challenge"], query["dpop_jkt"], query["scope"], query["resource"] };
             return code;
@@ -62,14 +83,24 @@ namespace Bam.Tests.TestClasses
         {
             string url = request.RequestUri!.GetLeftPart(UriPartial.Path);
             string body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            if (url.StartsWith("https://other.test/", StringComparison.Ordinal))
+            {
+                return OtherIssuer(url);
+            }
+
+            if (url.StartsWith("https://id.test/.well-known/oauth-authorization-server", StringComparison.Ordinal))
+            {
+                url = "https://id.test/.well-known/oauth-authorization-server";
+            }
+
             switch (url)
             {
                 case "https://mcp.test/.well-known/oauth-protected-resource/mcp":
-                    return Json(HttpStatusCode.OK, new JsonObject { ["resource"] = Resource.ToString(), ["authorization_servers"] = new JsonArray("https://id.test") });
+                    return Json(HttpStatusCode.OK, new JsonObject { ["resource"] = Resource.ToString(), ["authorization_servers"] = new JsonArray(AuthorizationServer) });
                 case "https://id.test/.well-known/oauth-authorization-server":
                     return Json(HttpStatusCode.OK, new JsonObject
                     {
-                        ["issuer"] = "https://id.test",
+                        ["issuer"] = AuthorizationServer,
                         ["authorization_endpoint"] = "https://id.test/oauth/authorize",
                         ["token_endpoint"] = TokenEndpoint.ToString(),
                         ["registration_endpoint"] = "https://id.test/oauth/register",
@@ -77,6 +108,7 @@ namespace Bam.Tests.TestClasses
                     });
                 case "https://id.test/oauth/register":
                     Registrations++;
+                    _clients.Add("dyn_" + Registrations);
                     JsonObject registration = JsonNode.Parse(body)!.AsObject();
                     return Json(HttpStatusCode.Created, new JsonObject { ["client_id"] = "dyn_" + Registrations, ["scope"] = registration["scope"]?.GetValue<string>() });
                 case "https://id.test/oauth/token":
@@ -88,6 +120,26 @@ namespace Bam.Tests.TestClasses
             }
         }
 
+        private HttpResponseMessage OtherIssuer(string url)
+        {
+            if (url == "https://other.test/oauth/token")
+            {
+                OtherTokenPosts++;
+                return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_grant" });
+            }
+
+            return url == "https://other.test/.well-known/oauth-authorization-server"
+                ? Json(HttpStatusCode.OK, new JsonObject
+                {
+                    ["issuer"] = "https://other.test",
+                    ["authorization_endpoint"] = "https://other.test/oauth/authorize",
+                    ["token_endpoint"] = "https://other.test/oauth/token",
+                    ["registration_endpoint"] = "https://other.test/oauth/register",
+                    ["code_challenge_methods_supported"] = new JsonArray("S256")
+                })
+                : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
         private async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, string body)
         {
             string? proof = request.Headers.TryGetValues("DPoP", out IEnumerable<string>? values) ? values.Single() : null;
@@ -96,6 +148,11 @@ namespace Bam.Tests.TestClasses
             if (!checkedProof.IsValid || form.GetValueOrDefault("resource") != Resource.ToString())
             {
                 return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_request" });
+            }
+
+            if (!_clients.Contains(form.GetValueOrDefault("client_id") ?? string.Empty))
+            {
+                return Json(HttpStatusCode.Unauthorized, new JsonObject { ["error"] = "invalid_client", ["error_description"] = "The client isn't known." });
             }
 
             string jkt = checkedProof.Proof!.Jkt;
@@ -128,7 +185,7 @@ namespace Bam.Tests.TestClasses
             IssuedSecrets.Add(access);
             IssuedSecrets.Add(refresh);
             LastRefreshToken = refresh;
-            return Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = access, ["token_type"] = "DPoP", ["expires_in"] = ExpiresIn, ["refresh_token"] = refresh, ["scope"] = scope });
+            return Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = access, ["token_type"] = "DPoP", ["expires_in"] = ExpiresIn, ["refresh_token"] = refresh, ["scope"] = scope + ScopeSuffix });
         }
 
         private async Task<HttpResponseMessage> McpAsync(HttpRequestMessage request, string body)
@@ -213,7 +270,12 @@ namespace Bam.Tests.TestClasses
         public void Open(Uri uri)
         {
             IReadOnlyDictionary<string, string> query = LoopbackRedirect.Query(uri.PathAndQuery);
-            string code = _server.Authorize(query);
+            string? code = _server.Authorize(query);
+            if (code is null)
+            {
+                return;
+            }
+
             string back = $"{query["redirect_uri"]}?code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(query["state"])}";
             _ = Task.Run(async () =>
             {

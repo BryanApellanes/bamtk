@@ -26,16 +26,17 @@ namespace Bam.Mcp
         }
 
         /// <summary>
-        /// <c>bam mcp login --server=https://dev.bambot.net/mcp [--scope="mcp:read mcp:write"]</c>: opens the browser to
-        /// sign in and keeps the sign-in for later commands.
+        /// <c>bam mcp login --server=https://dev.bambot.net/mcp [--scope="mcp:read mcp:write"] [--clientId=...]</c>: opens the
+        /// browser to sign in and keeps the sign-in for later commands.
         /// </summary>
         /// <param name="server">The server's MCP endpoint.</param>
         /// <param name="scope">The scopes to ask for, space-separated; <c>mcp:read</c> when left out.</param>
-        [ConsoleCommand("login", "Sign in to an MCP server in your browser: --server=<https url> [--scope=\"mcp:read mcp:write\"]")]
-        public void Login(string server, string? scope)
+        /// <param name="clientId">A client id the authorization server registered ahead of time; left out, bam registers itself.</param>
+        [ConsoleCommand("login", "Sign in to an MCP server in your browser: --server=<https url> [--scope=\"mcp:read mcp:write\"] [--clientId=<pre-registered client id>]")]
+        public void Login(string server, string? scope, string? clientId)
         {
             Uri target = McpCommand.ParseServer(server) ?? throw new ArgumentException("Name the server: --server=https://dev.bambot.net/mcp");
-            Command().LoginAsync(target, scope).GetAwaiter().GetResult();
+            Command().LoginAsync(target, scope, clientId).GetAwaiter().GetResult();
         }
 
         /// <summary><c>bam mcp tools [--server=...]</c>: lists the tools the server offers you.</summary>
@@ -61,9 +62,9 @@ namespace Bam.Mcp
         /// its text.  A tool that reports an error is printed and the command fails.
         /// </summary>
         /// <param name="tool">The tool's name.</param>
-        /// <param name="args">The arguments, <c>name=value</c> separated by <c>;</c>; a value that is JSON stays JSON.</param>
+        /// <param name="args">The arguments: <c>name=value</c> separated by <c>;</c> (a value that is JSON stays JSON), or a whole JSON object.</param>
         /// <param name="server">The server, or the last one signed in to.</param>
-        [ConsoleCommand("call", "Call an MCP tool: --tool=<name> [--args=\"name=value;name=value\"] [--server=<https url>]")]
+        [ConsoleCommand("call", "Call an MCP tool: --tool=<name> [--args=\"name=value;name=value\" or --args='{\"name\":\"value\"}'] [--server=<https url>]")]
         public void Call(string tool, string? args, string? server)
         {
             if (string.IsNullOrWhiteSpace(tool))
@@ -71,7 +72,7 @@ namespace Bam.Mcp
                 throw new ArgumentException("Name the tool: --tool=directory_list");
             }
 
-            McpToolResult result = Command().CallAsync(McpCommand.ParseServer(server), tool, McpCommand.SplitArguments(args)).GetAwaiter().GetResult();
+            McpToolResult result = Command().CallAsync(McpCommand.ParseServer(server), tool, McpCommand.ParseToolArguments(args)).GetAwaiter().GetResult();
             foreach (McpContent content in result.Content)
             {
                 Message.PrintLine(content.Text is null ? $"({ServerText.Printable(content.Type)} content)" : McpCommand.PrintableToolText(content.Text));
@@ -88,7 +89,7 @@ namespace Bam.Mcp
         [ConsoleCommand("logout", "Forget an MCP server's sign-in: [--server=<https url>]")]
         public void Logout(string? server)
         {
-            Message.PrintLine(Command().Logout(McpCommand.ParseServer(server)) ? "Signed out." : "There was no sign-in to forget.");
+            Message.PrintLine(Command().Logout(McpCommand.ParseServer(server)) ? "Signed out on this machine. The grant stays until it expires or you disconnect bam on your whoiam.is account page." : "There was no sign-in to forget.");
         }
 
         private static McpCommand Command()

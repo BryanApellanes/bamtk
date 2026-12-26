@@ -129,6 +129,88 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void RecoverWhenTheIssuerForgetsTheClientOrTheServerMoves()
+        {
+            When.A<McpCommandScenario>("forgets a client the issuer no longer knows, and never sends the refresh token to another issuer", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) };
+
+                    // The issuer forgets the client: a refresh says so and the client is dropped, so the next login registers.
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+                    server.ForgetClients();
+                    string refreshForgotten = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    bool droppedOnRefresh = store.Read(StandInMcpServer.Resource) is null;
+                    command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult();
+                    int registrationsAfterRefresh = server.Registrations;
+
+                    // The issuer forgets the client and the person runs login first: that sign-in fails, the client is dropped, and the next one registers.
+                    server.ForgetClients();
+                    McpCommand quick = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(1) };
+                    string loginForgotten = Catch(() => quick.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    string relogin = Catch(() => command.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    int registrationsAfterLogin = server.Registrations;
+
+                    // The resource now names another issuer: nothing is sent there, and login registers afresh with it.
+                    server.AuthorizationServer = "https://other.test";
+                    string moved = Catch(() => command.ToolsAsync(null).GetAwaiter().GetResult());
+                    int otherPosts = server.OtherTokenPosts;
+                    server.AuthorizationServer = "https://id.test";
+                    return new RecoveryOutcome(refreshForgotten, droppedOnRefresh, registrationsAfterRefresh, loginForgotten, relogin, registrationsAfterLogin, moved, otherPosts);
+                })
+                .TheTest
+                .ShouldPass<RecoveryOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a refresh refused as invalid_client says the issuer no longer knows the client ({outcome.RefreshForgotten})", outcome.RefreshForgotten.Contains("no longer knows bam's client", StringComparison.Ordinal) && outcome.RefreshForgotten.Contains("bam mcp login", StringComparison.Ordinal));
+                    because.ItsTrue("and the client is forgotten", outcome.DroppedOnRefresh);
+                    because.ItsTrue($"so the next login registers again ({outcome.RegistrationsAfterRefresh})", outcome.RegistrationsAfterRefresh == 2);
+                    because.ItsTrue($"a login that reuses a forgotten client fails and says login again registers afresh ({outcome.LoginForgotten})", outcome.LoginForgotten.Contains("registers afresh", StringComparison.Ordinal));
+                    because.ItsTrue($"and the next login registers and signs in ({outcome.Relogin}, {outcome.RegistrationsAfterLogin})", outcome.Relogin.StartsWith("mcp:read", StringComparison.Ordinal) && outcome.RegistrationsAfterLogin == 3);
+                    because.ItsTrue($"a moved issuer is refused before refreshing ({outcome.Moved})", outcome.Moved.Contains("now signs in with https://other.test", StringComparison.Ordinal));
+                    because.ItsTrue($"and nothing reaches the other issuer's token endpoint ({outcome.OtherTokenPosts})", outcome.OtherTokenPosts == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void UseAPreRegisteredClientAndPrintServerTextSafely()
+        {
+            When.A<McpCommandScenario>("signs in with a pre-registered client id, and prints the issuer and scope without escapes", (scenario) =>
+                {
+                    string root = TempRoot();
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System);
+                    server.PreRegister("operator-bam");
+                    McpCredentialStore store = new McpCredentialStore(root);
+                    StringWriter output = new StringWriter();
+                    McpCommand command = new McpCommand(server, new StandInBrowser(server), TimeProvider.System, store, output) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    command.LoginAsync(StandInMcpServer.Resource, null, "operator-bam").GetAwaiter().GetResult();
+                    string savedClient = store.Read(StandInMcpServer.Resource)?.ClientId ?? "none";
+                    string tools = Catch(() => string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name)));
+
+                    StandInMcpServer hostile = new StandInMcpServer(TimeProvider.System) { AuthorizationServer = "https://id.test/x\u001b[2K\rwhoiam", ScopeSuffix = "\u001b]52;c;cHduZWQ=\u0007" };
+                    StringWriter hostileOutput = new StringWriter();
+                    McpCommand hostileCommand = new McpCommand(hostile, new StandInBrowser(hostile), TimeProvider.System, new McpCredentialStore(TempRoot()), hostileOutput) { SignInTimeout = TimeSpan.FromSeconds(20) };
+                    string hostileLogin = Catch(() => hostileCommand.LoginAsync(StandInMcpServer.Resource, null).GetAwaiter().GetResult());
+                    return new PreRegisteredOutcome(server.Registrations, savedClient, tools, output.ToString(), hostileOutput.ToString(), hostileLogin.StartsWith("mcp:read", StringComparison.Ordinal));
+                })
+                .TheTest
+                .ShouldPass<PreRegisteredOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"a given client id isn't registered again ({outcome.Registrations})", outcome.Registrations == 0);
+                    because.ItsTrue($"it's the client saved ({outcome.SavedClient})", outcome.SavedClient == "operator-bam");
+                    because.ItsTrue($"and later commands use it ({outcome.Tools})", outcome.Tools == "directory_list,file_read");
+                    because.ItsTrue("login says which client it used", outcome.Output.Contains("Using client operator-bam", StringComparison.Ordinal));
+                    because.ItsTrue("the hostile server's sign-in went all the way through", outcome.HostileSignedIn && outcome.HostileOutput.Contains("signs in with", StringComparison.Ordinal) && outcome.HostileOutput.Contains("Signed in to", StringComparison.Ordinal));
+                    because.ItsTrue($"a hostile issuer and scope print without control characters ({outcome.HostileOutput.Replace("\u001b", "<ESC>").Replace("\u0007", "<BEL>")})", !outcome.HostileOutput.Replace(Environment.NewLine, "\n").Any(c => c == '\u001b' || c == '\u0007' || c == '\r'));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void RunOneCommandAtATimePerServerAndPrintToolTextSafely()
         {
             When.A<McpCommandScenario>("waits for another command holding the server's sign-in, gives up after the limit, and strips escapes from tool text", (scenario) =>
@@ -169,8 +251,15 @@ namespace Bam.Tests.Unit
                     }
 
                     string split = string.Join("|", McpCommand.SplitArguments(" path=notes ; depth=2;;filter={\"ext\":\"md\"} "));
-                    string folder = Path.GetFileName(new McpCredentialStore(TempRoot()).FolderFor(new Uri("https://dev.bambot.net:8443/a/mcp")));
-                    return new ParseOutcome(servers, split, folder);
+                    McpCredentialStore store = new McpCredentialStore(TempRoot());
+                    string folder = Path.GetFileName(store.FolderFor(new Uri("https://dev.bambot.net:8443/a/mcp")));
+                    string loopbackV6 = Path.GetFileName(store.FolderFor(new Uri("http://[::1]:5000/mcp")));
+                    bool alikeApart = store.FolderFor(new Uri("https://h.test/a/mcp")) != store.FolderFor(new Uri("https://h.test/a_mcp"));
+                    string json = McpCommand.ParseToolArguments("{\"content\":\" int x; \",\"n\":2}").ToJsonString();
+                    string pairs = McpCommand.ParseToolArguments("path=notes;depth=2").ToJsonString();
+                    string badJson = Catch(() => McpCommand.ParseToolArguments("{not json"));
+                    string noName = Catch(() => McpCommand.ParseToolArguments("=x"));
+                    return new ParseOutcome(servers, split, folder, loopbackV6, alikeApart, json, pairs, badJson, noName);
                 })
                 .TheTest
                 .ShouldPass<ParseOutcome>((because, outcome) =>
@@ -183,7 +272,13 @@ namespace Bam.Tests.Unit
                     because.ItsTrue("a bare host is refused", outcome.Servers["dev.bambot.net/mcp"].Contains("isn't an https URL", StringComparison.Ordinal));
                     because.ItsTrue($"a blank --server= is refused, not read as the default ({outcome.Servers[" "]})", outcome.Servers[" "].Contains("isn't an https URL", StringComparison.Ordinal));
                     because.ItsTrue($"arguments split on ; and trim ({outcome.Split})", outcome.Split == "path=notes|depth=2|filter={\"ext\":\"md\"}");
-                    because.ItsTrue($"a server's folder names its host, port and path ({outcome.Folder})", outcome.Folder == "dev.bambot.net_8443_a_mcp");
+                    because.ItsTrue($"a server's folder names its host, port and path, then a hash ({outcome.Folder})", outcome.Folder.StartsWith("dev.bambot.net_8443_a_mcp-", StringComparison.Ordinal) && outcome.Folder.Length == "dev.bambot.net_8443_a_mcp-".Length + 8);
+                    because.ItsTrue($"an IPv6 loopback folder has only safe characters ({outcome.LoopbackV6})", outcome.LoopbackV6.All(c => char.IsAsciiLetterOrDigit(c) || c == '.' || c == '-' || c == '_'));
+                    because.ItsTrue("servers whose names read alike get different folders", outcome.AlikeApart);
+                    because.ItsTrue($"--args as a JSON object is sent exactly, ; and spaces kept ({outcome.Json})", outcome.Json == "{\"content\":\" int x; \",\"n\":2}");
+                    because.ItsTrue($"name=value pairs still work ({outcome.Pairs})", outcome.Pairs == "{\"path\":\"notes\",\"depth\":2}");
+                    because.ItsTrue($"a value starting with {{ that isn't JSON is refused ({outcome.BadJson})", outcome.BadJson.StartsWith("--args starts with { but isn't a JSON object", StringComparison.Ordinal));
+                    because.ItsTrue($"a pair with no name is refused ({outcome.NoName})", outcome.NoName.Contains("isn't name=value", StringComparison.Ordinal));
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -191,7 +286,26 @@ namespace Bam.Tests.Unit
 
         private static string TempRoot()
         {
-            string root = Path.Combine(Path.GetTempPath(), "bam-mcp-tests", Guid.NewGuid().ToString("N"));
+            // The folders hold test keys: clear out any an earlier run left behind, then make a fresh one.
+            string parent = Path.Combine(Path.GetTempPath(), "bam-mcp-tests");
+            if (Directory.Exists(parent))
+            {
+                foreach (string stale in Directory.GetDirectories(parent).Where(path => Directory.GetLastWriteTimeUtc(path) < DateTime.UtcNow.AddHours(-1)))
+                {
+                    try
+                    {
+                        Directory.Delete(stale, true);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+
+            string root = Path.Combine(parent, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             return root;
         }
@@ -221,6 +335,10 @@ namespace Bam.Tests.Unit
 
         private sealed record LockOutcome(string Blocked, string AfterRelease, string Printed);
 
-        private sealed record ParseOutcome(Dictionary<string, string> Servers, string Split, string Folder);
+        private sealed record ParseOutcome(Dictionary<string, string> Servers, string Split, string Folder, string LoopbackV6, bool AlikeApart, string Json, string Pairs, string BadJson, string NoName);
+
+        private sealed record RecoveryOutcome(string RefreshForgotten, bool DroppedOnRefresh, int RegistrationsAfterRefresh, string LoginForgotten, string Relogin, int RegistrationsAfterLogin, string Moved, int OtherTokenPosts);
+
+        private sealed record PreRegisteredOutcome(int Registrations, string SavedClient, string Tools, string Output, string HostileOutput, bool HostileSignedIn);
     }
 }

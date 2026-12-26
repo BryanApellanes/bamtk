@@ -59,19 +59,24 @@ namespace Bam.Mcp
 
         /// <summary>
         /// Signs in: discovers the server's authorization server, registers once (keeping the client id and a new DPoP
-        /// key), sends the person's browser to sign in, and keeps the refresh token.  The server becomes the default.
+        /// key) unless a pre-registered client id is given, sends the person's browser to sign in, and keeps the refresh
+        /// token.  The server becomes the default.  A saved client is reused only for the same issuer and exact server
+        /// URL; otherwise the client is registered afresh with a new key.  If a sign-in with a reused client fails, the
+        /// client is forgotten, so the next sign-in registers again (the authorization server may have forgotten it).
         /// </summary>
         /// <param name="server">The server's MCP endpoint, such as <c>https://dev.bambot.net/mcp</c>.</param>
         /// <param name="scope">The scopes to ask for, space-separated; <see cref="DefaultScope"/> when null or blank.</param>
+        /// <param name="clientId">A client id the authorization server registered ahead of time, or null to register.</param>
         /// <param name="cancellationToken">Cancels the sign-in.</param>
         /// <returns>The scopes granted.</returns>
-        public async Task<string> LoginAsync(Uri server, string? scope, CancellationToken cancellationToken = default)
+        public async Task<string> LoginAsync(Uri server, string? scope, string? clientId = null, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(server);
             using IDisposable held = await _store.LockAsync(server, LockTimeout, cancellationToken).ConfigureAwait(false);
             HttpClient http = OauthClient();
             OauthServerProfile profile = await new OauthDiscovery(http).DiscoverAsync(server, cancellationToken).ConfigureAwait(false);
-            Output.WriteLine($"{server} signs in with {profile.Server.Issuer}.");
+            string issuer = profile.Server.Issuer ?? throw new OauthClientException($"{server}'s authorization server names no issuer.");
+            Output.WriteLine($"{server} signs in with {ServerText.Printable(issuer)}.");
 
             List<string> scopes = (string.IsNullOrWhiteSpace(scope) ? DefaultScope : scope).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (!scopes.Contains("offline_access", StringComparer.Ordinal))
@@ -79,24 +84,41 @@ namespace Bam.Mcp
                 scopes.Add("offline_access");
             }
 
+            string? given = string.IsNullOrWhiteSpace(clientId) ? null : clientId.Trim();
             McpCredentials? saved = _store.Read(server);
+            bool reuse = saved is not null
+                && string.Equals(saved.Issuer, issuer, StringComparison.Ordinal)
+                && string.Equals(saved.Server, server.AbsoluteUri, StringComparison.Ordinal)
+                && (given is null || string.Equals(saved.ClientId, given, StringComparison.Ordinal));
+            if (saved is not null && !reuse)
+            {
+                saved.Key.Dispose();
+            }
+
             using (LoopbackRedirect redirect = LoopbackRedirect.Start())
             {
-                string clientId;
+                string client;
                 DpopProofSigner key;
-                if (saved is null)
+                if (reuse)
                 {
-                    PublicClientRegistration registration = await new PublicClientRegistrar(http)
-                        .RegisterAsync(profile, ClientName, redirect.Uri, RegisteredScopes, cancellationToken).ConfigureAwait(false);
-                    clientId = registration.ClientId!;
+                    client = saved!.ClientId;
+                    key = saved.Key;
+                }
+                else if (given is not null)
+                {
+                    client = given;
                     key = DpopProofSigner.Create();
-                    _store.SaveClient(server, clientId, key);
-                    Output.WriteLine($"Registered with {profile.Server.Issuer}.");
+                    _store.SaveClient(server, client, key, issuer);
+                    Output.WriteLine($"Using client {ServerText.Printable(client)} with {ServerText.Printable(issuer)}.");
                 }
                 else
                 {
-                    clientId = saved.ClientId;
-                    key = saved.Key;
+                    PublicClientRegistration registration = await new PublicClientRegistrar(http)
+                        .RegisterAsync(profile, ClientName, redirect.Uri, RegisteredScopes, cancellationToken).ConfigureAwait(false);
+                    client = registration.ClientId!;
+                    key = DpopProofSigner.Create();
+                    _store.SaveClient(server, client, key, issuer);
+                    Output.WriteLine($"Registered with {ServerText.Printable(issuer)}.");
                 }
 
                 using (key)
@@ -106,13 +128,24 @@ namespace Bam.Mcp
                     {
                         ShowAuthorizationUri = uri => Output.WriteLine($"If no browser opens, go to: {uri.AbsoluteUri}")
                     };
-                    LoopbackSignInResult signIn = await loopback
-                        .SignInAsync(redirect, profile, clientId, scopes, key, SignInTimeout, cancellationToken).ConfigureAwait(false);
-                    OauthTokens tokens = await new DpopTokenClient(http, profile, clientId, key, _clock)
+                    LoopbackSignInResult signIn;
+                    try
+                    {
+                        signIn = await loopback.SignInAsync(redirect, profile, client, scopes, key, SignInTimeout, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OauthClientException ex) when (reuse && given is null)
+                    {
+                        // The authorization server may have forgotten the client (unused too long, or reset); it shows that on
+                        // its own page and never comes back.  Forget it here too, so the next sign-in registers again.
+                        _store.Forget(server);
+                        throw new OauthClientException($"{ex.Message} If the sign-in page said the client isn't known, run bam mcp login again: it registers afresh.", ex.Status, ex.Error);
+                    }
+
+                    OauthTokens tokens = await new DpopTokenClient(http, profile, client, key, _clock)
                         .RedeemAsync(signIn.Code, signIn.Verifier, signIn.RedirectUri, cancellationToken).ConfigureAwait(false);
                     _store.SaveTokens(server, tokens.RefreshToken, tokens.Scope);
                     _store.SetDefaultServer(server);
-                    Output.WriteLine($"Signed in to {server} with {(tokens.Scope.Length == 0 ? "no scopes named" : tokens.Scope)}.");
+                    Output.WriteLine($"Signed in to {server} with {(tokens.Scope.Length == 0 ? "no scopes named" : ServerText.Printable(tokens.Scope))}.");
                     return tokens.Scope;
                 }
             }
@@ -133,10 +166,21 @@ namespace Bam.Mcp
         /// <param name="arguments">The arguments, each <c>name=value</c>.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>What the tool answered.</returns>
-        public async Task<McpToolResult> CallAsync(Uri? server, string tool, IEnumerable<string> arguments, CancellationToken cancellationToken = default)
+        public Task<McpToolResult> CallAsync(Uri? server, string tool, IEnumerable<string> arguments, CancellationToken cancellationToken = default)
+        {
+            return CallAsync(server, tool, McpHttpClient.ParseArguments(arguments), cancellationToken);
+        }
+
+        /// <summary>Calls one of the server's tools with its arguments as a JSON object.</summary>
+        /// <param name="server">The server, or null for the default.</param>
+        /// <param name="tool">The tool's name.</param>
+        /// <param name="parsed">The arguments object.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>What the tool answered.</returns>
+        public async Task<McpToolResult> CallAsync(Uri? server, string tool, JsonObject parsed, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(tool);
-            JsonObject parsed = McpHttpClient.ParseArguments(arguments);
+            ArgumentNullException.ThrowIfNull(parsed);
             // This client declares no elicitation capability, so a server won't send an approval link; say why a call may wait.
             Output.WriteLine($"Calling {ServerText.Printable(tool)}. A tool that needs approval waits until it's approved on the server, or the server gives up.");
             return await WithClientAsync(server, (mcp, token) => mcp.CallToolAsync(tool, parsed, token), cancellationToken).ConfigureAwait(false);
@@ -201,6 +245,37 @@ namespace Bam.Mcp
             return string.IsNullOrWhiteSpace(value) ? Array.Empty<string>() : value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
 
+        /// <summary>
+        /// Reads a <c>--args</c> value: a JSON object when it starts with <c>{</c>, sent exactly as written (the way to pass a
+        /// value holding <c>;</c> or surrounding spaces), otherwise <c>name=value</c> pairs split on <c>;</c>.
+        /// </summary>
+        /// <param name="value">The value, or null.</param>
+        /// <returns>The arguments object.</returns>
+        /// <exception cref="McpClientException">The value starts with <c>{</c> but isn't a JSON object, or a pair has no name.</exception>
+        public static JsonObject ParseToolArguments(string? value)
+        {
+            if (value is not null && value.TrimStart().StartsWith('{'))
+            {
+                try
+                {
+                    return JsonNode.Parse(value) as JsonObject ?? throw new McpClientException("--args starts with { but isn't a JSON object.");
+                }
+                catch (System.Text.Json.JsonException ex)
+                {
+                    throw new McpClientException($"--args starts with {{ but isn't a JSON object: {ServerText.Printable(ex.Message)}");
+                }
+            }
+
+            try
+            {
+                return McpHttpClient.ParseArguments(SplitArguments(value));
+            }
+            catch (ArgumentException ex)
+            {
+                throw new McpClientException(ex.Message.Split(" (Parameter", 2)[0]);
+            }
+        }
+
         private HttpClient OauthClient() => new HttpClient(_network, false) { Timeout = TimeSpan.FromSeconds(30) };
 
         private async Task<TResult> WithClientAsync<TResult>(Uri? server, Func<McpHttpClient, CancellationToken, Task<TResult>> act, CancellationToken cancellationToken)
@@ -219,6 +294,12 @@ namespace Bam.Mcp
 
                 HttpClient http = OauthClient();
                 OauthServerProfile profile = await new OauthDiscovery(http).DiscoverAsync(target, cancellationToken).ConfigureAwait(false);
+                // The refresh token goes only to the issuer that gave it out, and only for the exact server it was saved for.
+                if (!string.Equals(saved.Issuer, profile.Server.Issuer, StringComparison.Ordinal) || !string.Equals(saved.Server, target.AbsoluteUri, StringComparison.Ordinal))
+                {
+                    throw new OauthClientException($"{target} now signs in with {ServerText.Printable(profile.Server.Issuer)}, not {ServerText.Printable(saved.Issuer ?? "the issuer it signed in with")}, so the saved sign-in wasn't sent there. Run: bam mcp login --server={target}");
+                }
+
                 DpopTokenClient tokens = new DpopTokenClient(http, profile, saved.ClientId, saved.Key, _clock);
                 OauthTokens current;
                 try
@@ -229,6 +310,12 @@ namespace Bam.Mcp
                 {
                     _store.SaveTokens(target, null, saved.Scope);
                     throw new OauthClientException($"Your sign-in to {target} has ended. Run: bam mcp login --server={target}", ex.Status, ex.Error);
+                }
+                catch (OauthClientException ex) when (ex.Error == "invalid_client")
+                {
+                    // The authorization server no longer knows the client: forget it, so the next sign-in registers again.
+                    _store.Forget(target);
+                    throw new OauthClientException($"{ServerText.Printable(profile.Server.Issuer)} no longer knows bam's client, so the sign-in to {target} has ended. Run: bam mcp login --server={target}", ex.Status, ex.Error);
                 }
 
                 _store.SaveTokens(target, current.RefreshToken, current.Scope);
