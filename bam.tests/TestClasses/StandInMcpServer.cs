@@ -1,0 +1,220 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json.Nodes;
+using Bam.Protocol;
+using Bam.Protocol.Client.Oauth;
+
+namespace Bam.Tests.TestClasses
+{
+    /// <summary>
+    /// A stand-in for bambot's <c>/mcp</c> and dev.whoiam.is, for the <c>bam mcp</c> tests: discovery documents,
+    /// self-registration, a token endpoint that binds codes and tokens to PKCE, <c>resource</c> and the DPoP key (with
+    /// refresh-token rotation), and an MCP endpoint that checks the token and its proof with the real
+    /// <see cref="DpopProofVerifier"/>.
+    /// </summary>
+    internal sealed class StandInMcpServer : HttpMessageHandler
+    {
+        internal static readonly Uri Resource = new Uri("https://mcp.test/mcp");
+        internal static readonly Uri TokenEndpoint = new Uri("https://id.test/oauth/token");
+
+        private readonly DpopProofVerifier _verifier;
+        private readonly Dictionary<string, string[]> _codes = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _accessTokens = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _refreshTokens = new Dictionary<string, string>(StringComparer.Ordinal);
+        private int _serial;
+
+        internal StandInMcpServer(TimeProvider clock)
+        {
+            _verifier = new DpopProofVerifier(new JtiStore(), clock);
+        }
+
+        internal int Registrations { get; private set; }
+
+        internal int Refreshes { get; private set; }
+
+        internal int McpCalls { get; private set; }
+
+        internal string? LastScopeRequested { get; private set; }
+
+        internal int SessionsClosed { get; private set; }
+
+        internal HashSet<string> IssuedSecrets { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+        internal void RevokeRefreshTokens() => _refreshTokens.Clear();
+
+        /// <summary>Plays the sign-in page: issues a code bound to what the authorization request named.</summary>
+        internal string Authorize(IReadOnlyDictionary<string, string> query)
+        {
+            LastScopeRequested = query["scope"];
+            string code = "code-" + Interlocked.Increment(ref _serial);
+            _codes[code] = new[] { query["client_id"], query["redirect_uri"], query["code_challenge"], query["dpop_jkt"], query["scope"], query["resource"] };
+            return code;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string url = request.RequestUri!.GetLeftPart(UriPartial.Path);
+            string body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            switch (url)
+            {
+                case "https://mcp.test/.well-known/oauth-protected-resource/mcp":
+                    return Json(HttpStatusCode.OK, new JsonObject { ["resource"] = Resource.ToString(), ["authorization_servers"] = new JsonArray("https://id.test") });
+                case "https://id.test/.well-known/oauth-authorization-server":
+                    return Json(HttpStatusCode.OK, new JsonObject
+                    {
+                        ["issuer"] = "https://id.test",
+                        ["authorization_endpoint"] = "https://id.test/oauth/authorize",
+                        ["token_endpoint"] = TokenEndpoint.ToString(),
+                        ["registration_endpoint"] = "https://id.test/oauth/register",
+                        ["code_challenge_methods_supported"] = new JsonArray("S256")
+                    });
+                case "https://id.test/oauth/register":
+                    Registrations++;
+                    JsonObject registration = JsonNode.Parse(body)!.AsObject();
+                    return Json(HttpStatusCode.Created, new JsonObject { ["client_id"] = "dyn_" + Registrations, ["scope"] = registration["scope"]?.GetValue<string>() });
+                case "https://id.test/oauth/token":
+                    return await TokenAsync(request, body);
+                case "https://mcp.test/mcp":
+                    return await McpAsync(request, body);
+                default:
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+        }
+
+        private async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, string body)
+        {
+            string? proof = request.Headers.TryGetValues("DPoP", out IEnumerable<string>? values) ? values.Single() : null;
+            DpopProofResult checkedProof = await _verifier.VerifyAsync(proof, "POST", TokenEndpoint, null);
+            Dictionary<string, string> form = body.Split('&').Select(pair => pair.Split('=', 2)).ToDictionary(pair => Uri.UnescapeDataString(pair[0].Replace('+', ' ')), pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')));
+            if (!checkedProof.IsValid || form.GetValueOrDefault("resource") != Resource.ToString())
+            {
+                return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_request" });
+            }
+
+            string jkt = checkedProof.Proof!.Jkt;
+            string scope;
+            if (form["grant_type"] == "authorization_code")
+            {
+                if (!_codes.Remove(form["code"], out string[]? code) || code[0] != form["client_id"] || code[1] != form["redirect_uri"]
+                    || code[2] != PkceChallenge.ChallengeOf(form["code_verifier"]) || code[3] != jkt)
+                {
+                    return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_grant" });
+                }
+
+                scope = code[4];
+            }
+            else
+            {
+                Refreshes++;
+                if (!_refreshTokens.Remove(form["refresh_token"], out string? bound) || !bound.StartsWith(jkt + " ", StringComparison.Ordinal))
+                {
+                    return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_grant", ["error_description"] = "The refresh token was refused." });
+                }
+
+                scope = bound.Substring(jkt.Length + 1);
+            }
+
+            string access = "at-" + Interlocked.Increment(ref _serial) + "-secret";
+            string refresh = "rt-" + Interlocked.Increment(ref _serial) + "-secret";
+            _accessTokens[access] = jkt;
+            _refreshTokens[refresh] = jkt + " " + scope;
+            IssuedSecrets.Add(access);
+            IssuedSecrets.Add(refresh);
+            return Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = access, ["token_type"] = "DPoP", ["expires_in"] = 600, ["refresh_token"] = refresh, ["scope"] = scope });
+        }
+
+        private async Task<HttpResponseMessage> McpAsync(HttpRequestMessage request, string body)
+        {
+            McpCalls++;
+            AuthenticationHeaderValue? authorization = request.Headers.Authorization;
+            if (authorization is null)
+            {
+                HttpResponseMessage challenge = Json(HttpStatusCode.Unauthorized, new JsonObject { ["code"] = "unauthorized", ["message"] = "Sign in." });
+                challenge.Headers.WwwAuthenticate.Add(new AuthenticationHeaderValue("DPoP", "algs=\"ES256\", resource_metadata=\"https://mcp.test/.well-known/oauth-protected-resource/mcp\""));
+                return challenge;
+            }
+
+            string? proof = request.Headers.TryGetValues("DPoP", out IEnumerable<string>? values) ? values.Single() : null;
+            DpopProofResult checkedProof = await _verifier.VerifyAsync(proof, request.Method.Method, Resource, authorization.Parameter);
+            if (authorization.Scheme != "DPoP" || authorization.Parameter is null || !_accessTokens.TryGetValue(authorization.Parameter, out string? jkt)
+                || !checkedProof.IsValid || checkedProof.Proof!.Jkt != jkt)
+            {
+                HttpResponseMessage refused = Json(HttpStatusCode.Unauthorized, new JsonObject { ["code"] = "unauthorized", ["message"] = "The token or proof was refused." });
+                refused.Headers.WwwAuthenticate.Add(new AuthenticationHeaderValue("DPoP", "error=\"invalid_token\""));
+                return refused;
+            }
+
+            if (request.Method == HttpMethod.Delete)
+            {
+                SessionsClosed++;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            JsonObject message = JsonNode.Parse(body)!.AsObject();
+            if (!message.ContainsKey("id"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+
+            string method = message["method"]!.GetValue<string>();
+            JsonObject result = method switch
+            {
+                "initialize" => new JsonObject { ["protocolVersion"] = "2025-11-25", ["serverInfo"] = new JsonObject { ["name"] = "bambot" } },
+                "tools/list" => new JsonObject { ["tools"] = new JsonArray(new JsonObject { ["name"] = "directory_list", ["description"] = "Lists a folder." }, new JsonObject { ["name"] = "file_read", ["description"] = "Reads a file." }) },
+                _ => new JsonObject
+                {
+                    ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = message["params"]!["name"]!.GetValue<string>() + " " + (message["params"]!["arguments"]?["path"]?.GetValue<string>() ?? "(none)") }),
+                    ["isError"] = message["params"]!["name"]!.GetValue<string>() == "broken"
+                }
+            };
+            HttpResponseMessage answer = Json(HttpStatusCode.OK, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = message["id"]!.DeepClone(), ["result"] = result });
+            if (method == "initialize")
+            {
+                answer.Headers.Add("Mcp-Session-Id", "s-" + Interlocked.Increment(ref _serial));
+            }
+
+            return answer;
+        }
+
+        private static HttpResponseMessage Json(HttpStatusCode status, JsonObject body)
+        {
+            return new HttpResponseMessage(status) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
+        }
+
+        private sealed class JtiStore : IRequestProofNonceStore
+        {
+            private readonly HashSet<string> _used = new HashSet<string>(StringComparer.Ordinal);
+
+            public NonceClaimResult TryClaim(string scope, string nonce, DateTimeOffset expiresAt, DateTimeOffset now)
+            {
+                return _used.Add(scope + "|" + nonce) ? NonceClaimResult.Claimed : NonceClaimResult.AlreadyUsed;
+            }
+        }
+    }
+
+    /// <summary>Plays the browser for <c>bam mcp login</c>: signs in on the stand-in and goes back to the loopback redirect.</summary>
+    internal sealed class StandInBrowser : IBrowserLauncher
+    {
+        private readonly StandInMcpServer _server;
+
+        internal StandInBrowser(StandInMcpServer server)
+        {
+            _server = server;
+        }
+
+        public void Open(Uri uri)
+        {
+            IReadOnlyDictionary<string, string> query = LoopbackRedirect.Query(uri.PathAndQuery);
+            string code = _server.Authorize(query);
+            string back = $"{query["redirect_uri"]}?code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(query["state"])}";
+            _ = Task.Run(async () =>
+            {
+                using (HttpClient browser = new HttpClient())
+                {
+                    await browser.GetAsync(back);
+                }
+            });
+        }
+    }
+}
