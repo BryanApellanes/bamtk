@@ -104,7 +104,7 @@ namespace Bam.Mcp
                     Output.WriteLine("Opening your browser to sign in. Waiting for it to come back...");
                     LoopbackSignIn loopback = new LoopbackSignIn(_browser)
                     {
-                        ShowAuthorizationUri = uri => Output.WriteLine($"If no browser opens, go to: {uri}")
+                        ShowAuthorizationUri = uri => Output.WriteLine($"If no browser opens, go to: {uri.AbsoluteUri}")
                     };
                     LoopbackSignInResult signIn = await loopback
                         .SignInAsync(redirect, profile, clientId, scopes, key, SignInTimeout, cancellationToken).ConfigureAwait(false);
@@ -137,6 +137,8 @@ namespace Bam.Mcp
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(tool);
             JsonObject parsed = McpHttpClient.ParseArguments(arguments);
+            // This client declares no elicitation capability, so a server won't send an approval link; say why a call may wait.
+            Output.WriteLine($"Calling {ServerText.Printable(tool)}. A tool that needs approval waits until it's approved on the server, or the server gives up.");
             return await WithClientAsync(server, (mcp, token) => mcp.CallToolAsync(tool, parsed, token), cancellationToken).ConfigureAwait(false);
         }
 
@@ -188,7 +190,7 @@ namespace Bam.Mcp
 
         private static string UnboundedPrintable(string text)
         {
-            return new string(text.Where(c => !char.IsControl(c) && c != '\u200E' && c != '\u200F' && (c < '\u202A' || c > '\u202E') && (c < '\u2066' || c > '\u2069')).ToArray());
+            return new string(text.Where(ServerText.IsPrintable).ToArray());
         }
 
         /// <summary>Splits a <c>--args</c> value into <c>name=value</c> arguments on <c>;</c>.</summary>
