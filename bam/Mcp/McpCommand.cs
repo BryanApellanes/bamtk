@@ -57,12 +57,19 @@ namespace Bam.Mcp
         /// <summary>How long a sign-in waits for the browser.</summary>
         public TimeSpan SignInTimeout { get; init; } = LoopbackSignIn.DefaultTimeout;
 
+        /// <summary>How long a tool call may take, in minutes: the <see cref="McpHttpClient.ToolCallTimeout"/> bam uses.</summary>
+        internal const int ToolCallMinutes = 5;
+
         /// <summary>
         /// Signs in: discovers the server's authorization server, registers once (keeping the client id and a new DPoP
         /// key) unless a pre-registered client id is given, sends the person's browser to sign in, and keeps the refresh
         /// token.  The server becomes the default.  A saved client is reused only for the same issuer and exact server
-        /// URL; otherwise the client is registered afresh with a new key.  If a sign-in with a reused client fails, the
-        /// client is forgotten, so the next sign-in registers again (the authorization server may have forgotten it).
+        /// URL; otherwise the client is registered afresh with a new key.  If a sign-in with a reused client that bam
+        /// registered fails with no answer from the server (or <c>invalid_client</c> or <c>unauthorized_client</c>), the saved
+        /// refresh token is tried: the client is forgotten, so the next sign-in registers again, only when the authorization server says it doesn't know
+        /// it or there is no refresh token to try.  A refused sign-in (such as Deny) keeps it.  A client given with
+        /// <c>--clientId</c> is never forgotten or replaced here: when the authorization server says it doesn't know that
+        /// client, the error says to pass a new id or log out of that server; a refused sign-in (such as Deny) says nothing more.
         /// </summary>
         /// <param name="server">The server's MCP endpoint, such as <c>https://dev.bambot.net/mcp</c>.</param>
         /// <param name="scope">The scopes to ask for, space-separated; <see cref="DefaultScope"/> when null or blank.</param>
@@ -96,7 +103,7 @@ namespace Bam.Mcp
                 // A client someone gave with --clientId is never swapped for one bam registers without being told to.
                 if (saved.PreRegistered && given is null)
                 {
-                    throw new OauthClientException($"The saved client {ServerText.Printable(saved.ClientId)} for {server} was given with --clientId for {ServerText.Printable(saved.Issuer ?? "another issuer")}, and {server} now signs in with {ServerText.Printable(issuer)}. Run login with --clientId again, or bam mcp logout first to let bam register.");
+                    throw new OauthClientException($"The saved client {ServerText.Printable(saved.ClientId)} for {server} was given with --clientId for {ServerText.Printable(saved.Issuer ?? "another issuer")}, and {server} now signs in with {ServerText.Printable(issuer)}. Run login with --clientId again, or bam mcp logout --server={server} first to let bam register.");
                 }
             }
 
@@ -151,6 +158,11 @@ namespace Bam.Mcp
 
                         throw;
                     }
+                    catch (OauthClientException ex) when (reuse && saved!.PreRegistered && ForgetsTheClient(ex))
+                    {
+                        // A client given with --clientId is the operator's to replace, so it's kept; say what to do if it's unknown now.
+                        throw new OauthClientException($"{ex.Message} If {ServerText.Printable(issuer)} no longer knows the client {ServerText.Printable(client)} you gave with --clientId, ask for a new id and run bam mcp login --server={server} --clientId=<id>, or run bam mcp logout --server={server} to let bam register.", ex.Status, ex.Error);
+                    }
 
                     OauthTokens tokens = await new DpopTokenClient(http, profile, client, key, _clock)
                         .RedeemAsync(signIn.Code, signIn.Verifier, signIn.RedirectUri, cancellationToken).ConfigureAwait(false);
@@ -198,19 +210,42 @@ namespace Bam.Mcp
             ArgumentException.ThrowIfNullOrWhiteSpace(tool);
             ArgumentNullException.ThrowIfNull(parsed);
             // This client declares no elicitation capability, so a server won't send an approval link; say why a call may wait.
-            Output.WriteLine($"Calling {ServerText.Printable(tool)}. A tool that needs approval waits until it's approved on the server, or the server gives up.");
+            Output.WriteLine($"Calling {ServerText.Printable(tool)}. If the server asks a person to approve it first, this waits for their answer, for up to {ToolCallMinutes} minutes.");
             return await WithClientAsync(server, (mcp, token) => mcp.CallToolAsync(tool, parsed, token), cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>Signs out of a server: forgets its client id, key and refresh token.</summary>
+        /// <summary>
+        /// Signs out of a server: forgets its client id, key and refresh token, and says where the grant can be ended,
+        /// naming the authorization server this sign-in was made with (dev.whoiam.is for dev.bambot.net, not whoiam.is).
+        /// </summary>
         /// <param name="server">The server, or null for the default.</param>
-        /// <returns>Whether there was anything to forget.</returns>
-        public bool Logout(Uri? server)
+        /// <returns>What to tell the person.</returns>
+        public string Logout(Uri? server)
         {
             Uri target = server ?? _store.DefaultServer() ?? throw new OauthClientException("There's no server to sign out of. Name one with --server.");
             using (_store.LockAsync(target, LockTimeout, CancellationToken.None).GetAwaiter().GetResult())
             {
-                return _store.Forget(target);
+                // A sign-in that can't be read is still forgotten: only the hint loses the issuer's name.
+                string? issuer = null;
+                try
+                {
+                    McpCredentials? saved = _store.Read(target);
+                    issuer = saved?.Issuer;
+                    saved?.Key.Dispose();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    issuer = null;
+                }
+                if (!_store.Forget(target))
+                {
+                    return "There was no sign-in to forget.";
+                }
+
+                string where = string.IsNullOrWhiteSpace(issuer)
+                    ? "on the authorization server you signed in with"
+                    : $"on {ServerText.Printable(issuer)}";
+                return $"Signed out of {target} on this machine. The grant stays until it expires or you disconnect {ClientName} under Connected apps {where}.";
             }
         }
 
@@ -234,6 +269,40 @@ namespace Bam.Mcp
             }
 
             return server;
+        }
+
+        /// <summary>
+        /// The lines to print for a tool's answer: each content item's text made printable (<see cref="PrintableToolText"/>),
+        /// or its type for content that isn't text, and one line saying so when the tool sent no text at all (an empty
+        /// folder, for instance), so an empty answer never looks like a lost one.
+        /// </summary>
+        /// <param name="result">The tool's answer.</param>
+        /// <returns>The lines.</returns>
+        public static IReadOnlyList<string> ResultLines(McpToolResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            List<string> lines = result.Content
+                .Select(content => content.Text is null ? $"({ServerText.Printable(content.Type)} content)" : PrintableToolText(content.Text))
+                .ToList();
+            if (lines.All(string.IsNullOrWhiteSpace))
+            {
+                return new[] { result.IsError ? "(The tool reported an error with no visible text.)" : "(The tool returned no visible text.)" };
+            }
+
+            return lines;
+        }
+
+        /// <summary>
+        /// Writes a tool's answer to <see cref="Output"/>, as <see cref="ResultLines"/> gives it. The text is written as it
+        /// is, never used as a format string, so braces in it (JSON, code) print as they are.
+        /// </summary>
+        /// <param name="result">The tool's answer.</param>
+        public void WriteResult(McpToolResult result)
+        {
+            foreach (string line in ResultLines(result))
+            {
+                Output.WriteLine(line);
+            }
         }
 
         /// <summary>
@@ -355,7 +424,10 @@ namespace Bam.Mcp
             {
                 if (saved.RefreshToken is null)
                 {
-                    throw new OauthClientException($"You aren't signed in to {target}. Run: bam mcp login --server={target}");
+                    string again = saved.PreRegistered
+                        ? $"Run: bam mcp login --server={target}, which uses the client {ServerText.Printable(saved.ClientId)} you gave with --clientId. If the authorization server no longer knows it, add --clientId=<new id>, or run bam mcp logout --server={target} to let bam register."
+                        : $"Run: bam mcp login --server={target}";
+                    throw new OauthClientException($"You aren't signed in to {target}. {again}");
                 }
 
                 HttpClient http = OauthClient();
@@ -384,7 +456,7 @@ namespace Bam.Mcp
                 {
                     // A client someone gave with --clientId is kept for them to replace; only its sign-in is over.
                     _store.SaveTokens(target, null, saved.Scope);
-                    throw new OauthClientException($"{ServerText.Printable(profile.Server.Issuer)} no longer knows the client {ServerText.Printable(saved.ClientId)} you gave with --clientId, so the sign-in to {target} has ended. Ask for a new client id and run bam mcp login --server={target} --clientId=<id>, or run bam mcp logout to let bam register.", ex.Status, ex.Error);
+                    throw new OauthClientException($"{ServerText.Printable(profile.Server.Issuer)} no longer knows the client {ServerText.Printable(saved.ClientId)} you gave with --clientId, so the sign-in to {target} has ended. Ask for a new client id and run bam mcp login --server={target} --clientId=<id>, or run bam mcp logout --server={target} to let bam register.", ex.Status, ex.Error);
                 }
                 catch (OauthClientException ex) when (ex.Error == "invalid_client")
                 {
@@ -398,7 +470,7 @@ namespace Bam.Mcp
                 session.TokensChanged += (sender, args) => _store.SaveTokens(target, args.Tokens.RefreshToken, args.Tokens.Scope);
                 // The MCP client keeps its own time limits (a tool call may run for minutes), and closes its session when done.
                 HttpClient mcpHttp = new HttpClient(new DpopHttpHandler(session, _network), false) { Timeout = Timeout.InfiniteTimeSpan };
-                await using (McpHttpClient mcp = new McpHttpClient(mcpHttp, target, typeof(McpCommand).Assembly.GetName().Version?.ToString() ?? "1.0.0"))
+                await using (McpHttpClient mcp = new McpHttpClient(mcpHttp, target, typeof(McpCommand).Assembly.GetName().Version?.ToString() ?? "1.0.0") { ToolCallTimeout = TimeSpan.FromMinutes(ToolCallMinutes) })
                 {
                     return await act(mcp, cancellationToken).ConfigureAwait(false);
                 }

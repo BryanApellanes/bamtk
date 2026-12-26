@@ -72,11 +72,9 @@ namespace Bam.Mcp
                 throw new ArgumentException("Name the tool: --tool=directory_list");
             }
 
-            McpToolResult result = Command().CallAsync(McpCommand.ParseServer(server), tool, McpCommand.ParseToolArguments(args)).GetAwaiter().GetResult();
-            foreach (McpContent content in result.Content)
-            {
-                Message.PrintLine(content.Text is null ? $"({ServerText.Printable(content.Type)} content)" : McpCommand.PrintableToolText(content.Text));
-            }
+            McpCommand command = Command();
+            McpToolResult result = command.CallAsync(McpCommand.ParseServer(server), tool, McpCommand.ParseToolArguments(args)).GetAwaiter().GetResult();
+            command.WriteResult(result);
 
             if (result.IsError)
             {
@@ -89,7 +87,7 @@ namespace Bam.Mcp
         [ConsoleCommand("logout", "Forget an MCP server's sign-in: [--server=<https url>]")]
         public void Logout(string? server)
         {
-            Message.PrintLine(Command().Logout(McpCommand.ParseServer(server)) ? "Signed out on this machine. The grant stays until it expires or you disconnect bam on your whoiam.is account page." : "There was no sign-in to forget.");
+            Message.PrintLine(Command().Logout(McpCommand.ParseServer(server)));
         }
 
         private static McpCommand Command()
