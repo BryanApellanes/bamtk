@@ -44,6 +44,7 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 | `ToolsProcessCommandContextResolver` | Extends `ProcessCommandContextResolver` to search `.bam/tools` alongside default directories for executable commands. |
 | `GenerateMenuContainer` | The `generate` menu: `service-client` and `decorator` commands, each with an `-init` companion that writes a starter config. |
 | `GenerateServiceClientCommand` / `GenerateDecoratorCommand` | The console-independent actions behind the `generate` commands. Each validates its config, loads the target assembly and drives the matching `bam.generators` generator. |
+| `McpMenuContainer` / `McpCommand` / `McpCredentialStore` | The `mcp` menu: `login`, `tools`, `call` and `logout`. `McpCommand` does the work, and `McpCredentialStore` keeps each server's client id, DPoP key and refresh token under `~/.bam/mcp`, with a per-server lock. |
 
 ## Dependencies
 
@@ -52,6 +53,7 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 - `bam.command` -- command brokering, parsing, and execution infrastructure (`BamCommandContext`, `CommandBroker`, `ProcessCommandContextResolver`, etc.)
 - `bam.generators.client` -- the service-client generator behind `bam generate service-client`
 - `bam.generators.decorators` -- the decorator generator behind `bam generate decorator`
+- `bam.protocol.client` -- the OAuth and MCP client behind `bam mcp`
 
 ### Package References
 None (relies solely on project references).
@@ -79,6 +81,23 @@ Pass `--config` a full path. A relative one is resolved against `~/.bam/data/arg
 `Decorator` writes one `{ImplementationName}Decorator.cs` per service: a typed decorator for a service interface plus the extension methods for subscribing handlers to it. See `submodules/bam.generators/bam.generators.decorators/README.md`.
 
 A config names its services three ways, and a run generates all of them: the single `InterfaceTypeName` / `ImplementationTypeName` pair, a `Services` list (one `Interface` and optional `Implementation` per entry, each with its own `AssemblyPath` when it is not the top-level one), and `Discover`, which pairs every public interface in an assembly (optionally under a `Namespace`) with its single public implementation. A service without an implementation is decorated from the interface alone (`I{Service}Decorator`), and so is a discovered interface with no or several implementations when `Discover.InterfaceOnly` is set. The command prints every file written and every service it skipped with the reason (a type that was not found, a pair the generator rejects, a dependency it could not load, a decorator named like one already written), continues past the skips, and exits non-zero only when nothing was written. Set `FailOnSkip: true` to fail a run that skipped anything, after the full report is printed (the files written stay on disk), so a build notices one mistyped service. What `Discover` passes over counts as a skip too (an interface with no or several implementations, a namespace with no interface), so narrow it with `Namespace` or set `InterfaceOnly` before turning `FailOnSkip` on. A named assembly, probe directory or template directory that does not exist stops the run before anything is written. `Discover` passes over an interface a `Services` entry or the single pair already names, and never counts a generated decorator as an implementation, so the same config can be run again after its output is compiled into the assembly it scans. `ProbeDirectories` lists directories to search for dependencies that are not next to the assemblies (a dependency beside the assembly that needs it always wins, over a probe directory and over another service's directory; the process still holds one assembly per name, so two services that each carry their own build of a same-named dependency belong in separate runs); `TemplateDirectory` points at Handlebars templates that override the built-in ones; `RegistryExtensions: false` generates decorators for hosts on another container.
+
+### Calling an MCP server's tools
+The `mcp` menu signs you in to an MCP server, such as bambot's, and calls its tools from the command line (bambot#476). It's built on bam.protocol's OAuth and MCP client (`submodules/bam.protocol/bam.protocol.client/README.md`).
+
+```bash
+bam mcp login --server=https://dev.bambot.net/mcp --scope="mcp:read mcp:write"
+bam mcp tools
+bam mcp call --tool=directory_list --args="path=notes;depth=2"
+bam mcp logout
+```
+
+- `login` finds the server's authorization server (whoiam.is for bambot), registers `bam` as a client the first time, and opens your browser to sign in. If no browser opens, it prints the address to go to. The default scope is `mcp:read`. The server you sign in to becomes the default, so `--server` is optional on the other commands.
+- `tools` lists each tool's name and description.
+- `call` sends one tool call and prints its text. `--args` is `name=value` pairs separated by `;`. A value that reads as JSON (`2`, `true`, `{"a":1}`) is sent as JSON, and anything else as a string. A tool that needs approval on the server waits until it's approved there, or until the server gives up.
+- `logout` forgets the server: its client id, key and sign-in.
+
+What's kept between runs, per server, is under `~/.bam/mcp`: the client id, the DPoP key the tokens are bound to, and the refresh token. Access tokens are never written down; each run refreshes. One `bam mcp` command at a time runs against a server, so two can't spend the same refresh token. Text from the server is printed with escape sequences and direction overrides removed, and a redirect from the server is refused rather than followed.
 
 ### Defining a new console command
 ```csharp
