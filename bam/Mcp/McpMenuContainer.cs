@@ -73,13 +73,48 @@ namespace Bam.Mcp
             }
 
             McpCommand command = Command();
-            McpToolResult result = command.CallAsync(McpCommand.ParseServer(server), tool, McpCommand.ParseToolArguments(args)).GetAwaiter().GetResult();
-            command.WriteResult(result);
-
-            if (result.IsError)
+            Uri? target = McpCommand.ParseServer(server);
+            System.Text.Json.Nodes.JsonObject arguments = McpCommand.ParseToolArguments(args);
+            using (CancellationTokenSource stop = new CancellationTokenSource())
             {
-                throw new McpClientException($"The tool {ServerText.Printable(tool)} reported an error.");
+                // The first Ctrl+C stops the wait and lets bam cancel the approval; a second one ends bam at once.
+                ConsoleCancelEventHandler onCancel = (sender, e) =>
+                {
+                    e.Cancel = !stop.IsCancellationRequested;
+                    stop.Cancel();
+                };
+                System.Console.CancelKeyPress += onCancel;
+                McpToolCallOutcome outcome;
+                try
+                {
+                    outcome = command.RunCallAsync(target, tool, arguments, stop.Token).GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                {
+                    throw new McpClientException($"Stopped. {ServerText.Printable(tool)} wasn't run by this command.");
+                }
+                finally
+                {
+                    System.Console.CancelKeyPress -= onCancel;
+                }
+
+                command.WriteResult(outcome.Result);
+                if (outcome.IsRefused)
+                {
+                    throw new McpClientException(Refusal(tool, outcome.Ending));
+                }
             }
+        }
+
+        /// <summary>The line a refused call ends with, after the server's own answer has been printed once.</summary>
+        /// <param name="tool">The tool's name.</param>
+        /// <param name="ending">How the call ended.</param>
+        /// <returns>The line.</returns>
+        public static string Refusal(string tool, McpCallEnding ending)
+        {
+            return ending == McpCallEnding.Failed
+                ? $"The tool {ServerText.Printable(tool)} reported an error."
+                : $"The call to {ServerText.Printable(tool)} ended without running it this time ({ending}).";
         }
 
         /// <summary><c>bam mcp logout [--server=...]</c>: forgets the server's client id, key and sign-in.</summary>

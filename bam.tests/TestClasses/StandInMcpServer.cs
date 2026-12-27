@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Bam.Protocol;
 using Bam.Protocol.Client.Oauth;
 
@@ -56,6 +57,45 @@ namespace Bam.Tests.TestClasses
 
         /// <summary>Token requests that reached https://other.test.</summary>
         internal int OtherTokenPosts { get; private set; }
+
+        /// <summary>Whether <c>/mcp</c> speaks MCP 2026-07-28 (<c>server/discover</c>, no session); false plays a 2025-11-25 server.</summary>
+        internal bool Latest { get; set; }
+
+        /// <summary>The approval link <c>file_write</c> sends.</summary>
+        internal string ApprovalLink { get; set; } = "https://mcp.test/approvals/a-1";
+
+        /// <summary>A production call: no link, it waits for the owner.</summary>
+        internal bool ApprovalProduction { get; set; }
+
+        /// <summary>The request state every "input required" answer carries.</summary>
+        internal string ApprovalState { get; set; } = "a-1|\"opaque\"/+=";
+
+        /// <summary>How many state-only rounds come before the ending; -1 never ends.</summary>
+        internal int ApprovalStateOnlyRounds { get; set; } = 2;
+
+        /// <summary>The ending: "ran" runs the tool, any other text is the refusal the server answers with.</summary>
+        internal string ApprovalEnding { get; set; } = "ran";
+
+        /// <summary>How long a state-only round is held.</summary>
+        internal TimeSpan ApprovalHold { get; set; } = TimeSpan.Zero;
+
+        /// <summary>1-based <c>file_write</c> posts answered 429.</summary>
+        internal HashSet<int> ApprovalTooManyOn { get; } = new HashSet<int>();
+
+        /// <summary>The <c>file_write</c> params received, in order.</summary>
+        internal List<JsonObject> ApprovalCalls { get; } = new List<JsonObject>();
+
+        /// <summary>Answers to a 2025-11-25 <c>elicitation/create</c>.</summary>
+        internal List<string> ElicitationAnswers { get; } = new List<string>();
+
+        /// <summary>How many times <c>file_write</c> ran.</summary>
+        internal int ApprovalRuns { get; private set; }
+
+        /// <summary>The MCP methods posted, in order.</summary>
+        internal List<string> McpMethods { get; } = new List<string>();
+
+        private int _approvalWaits;
+        private TaskCompletionSource<string>? _elicitationAnswer;
 
         internal void RevokeRefreshTokens() => _refreshTokens.Clear();
 
@@ -216,12 +256,32 @@ namespace Bam.Tests.TestClasses
             }
 
             JsonObject message = JsonNode.Parse(body)!.AsObject();
+            if (!message.ContainsKey("method"))
+            {
+                string answered = message["result"]?["action"]?.GetValue<string>() ?? "none";
+                ElicitationAnswers.Add(answered);
+                _elicitationAnswer?.TrySetResult(answered);
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+
+            McpMethods.Add(message["method"]!.GetValue<string>());
             if (!message.ContainsKey("id"))
             {
                 return new HttpResponseMessage(HttpStatusCode.Accepted);
             }
 
             string method = message["method"]!.GetValue<string>();
+            if (method == "server/discover")
+            {
+                return Json(HttpStatusCode.OK, Latest
+                    ? new JsonObject { ["jsonrpc"] = "2.0", ["id"] = message["id"]!.DeepClone(), ["result"] = new JsonObject { ["supportedVersions"] = new JsonArray("2026-07-28"), ["capabilities"] = new JsonObject(), ["_meta"] = new JsonObject { ["io.modelcontextprotocol/serverInfo"] = new JsonObject { ["name"] = "bambot" } } } }
+                    : new JsonObject { ["jsonrpc"] = "2.0", ["id"] = message["id"]!.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "Method not found" } });
+            }
+
+            if (method == "tools/call" && message["params"]?["name"]?.GetValue<string>() == "file_write")
+            {
+                return await ApprovalAsync(message["id"]!.DeepClone(), message["params"]!.AsObject(), request);
+            }
             JsonObject result = method switch
             {
                 "initialize" => new JsonObject { ["protocolVersion"] = "2025-11-25", ["serverInfo"] = new JsonObject { ["name"] = "bambot" } },
@@ -239,6 +299,182 @@ namespace Bam.Tests.TestClasses
             }
 
             return answer;
+        }
+
+        // bambot's approval path (bambot#506/#524) on the MCP C# SDK's wire shapes: the link once, then the state alone,
+        // then the ending; for a 2025-11-25 client, elicitation/create on the call's stream and the ending after the answer.
+        private async Task<HttpResponseMessage> ApprovalAsync(JsonNode id, JsonObject parameters, HttpRequestMessage request)
+        {
+            ApprovalCalls.Add((JsonObject)parameters.DeepClone());
+            if (ApprovalTooManyOn.Contains(ApprovalCalls.Count))
+            {
+                HttpResponseMessage slow = Json(HttpStatusCode.TooManyRequests, new JsonObject { ["code"] = "too_many_requests", ["message"] = "Too many requests; wait and try again." });
+                slow.Headers.Add("Retry-After", "1");
+                return slow;
+            }
+
+            string? action = parameters["inputResponses"]?["approval"]?["action"]?.GetValue<string>();
+            if (action is "decline" or "cancel")
+            {
+                return Answer(id, Text("'file_write' didn't run: it was declined in your client. Nothing ran.", true));
+            }
+
+            if (!Latest)
+            {
+                return Legacy(id);
+            }
+
+            string? state = parameters["requestState"]?.GetValue<string>();
+            if (state is null)
+            {
+                JsonObject first = new JsonObject { ["requestState"] = ApprovalState, ["resultType"] = "input_required" };
+                if (!ApprovalProduction)
+                {
+                    first["inputRequests"] = new JsonObject
+                    {
+                        ["approval"] = new JsonObject
+                        {
+                            ["method"] = "elicitation/create",
+                            ["params"] = new JsonObject { ["mode"] = "url", ["elicitationId"] = "a-1", ["url"] = ApprovalLink, ["message"] = "Approve or deny: file_write \u001b]8;;evil\u0007 \u202Egnp.exe" }
+                        }
+                    };
+                }
+
+                return Answer(id, first);
+            }
+
+            if (state != ApprovalState)
+            {
+                return Answer(id, Text("That approval isn't waiting any more: it ended (bambot may have restarted), or it isn't for this call. Call again to ask for a new approval.", true));
+            }
+
+            int waited = Interlocked.Increment(ref _approvalWaits);
+            if (ApprovalStateOnlyRounds < 0 || waited <= ApprovalStateOnlyRounds)
+            {
+                if (ApprovalHold > TimeSpan.Zero)
+                {
+                    await Task.Delay(ApprovalHold);
+                }
+
+                return Answer(id, new JsonObject { ["requestState"] = ApprovalState, ["resultType"] = "input_required" });
+            }
+
+            return Answer(id, Conclude());
+        }
+
+        private JsonObject Conclude()
+        {
+            if (ApprovalEnding != "ran")
+            {
+                return Text(ApprovalEnding, true);
+            }
+
+            if (ApprovalRuns > 0)
+            {
+                return Text("This approved call to 'file_write' already ran. Call again to ask for a new approval.", true);
+            }
+
+            ApprovalRuns++;
+            return Text("wrote demo.txt", false);
+        }
+
+        private HttpResponseMessage Legacy(JsonNode id)
+        {
+            Channel<string> events = Channel.CreateUnbounded<string>();
+            _elicitationAnswer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = Task.Run(async () =>
+            {
+                if (!ApprovalProduction)
+                {
+                    JsonObject elicit = new JsonObject
+                    {
+                        ["jsonrpc"] = "2.0",
+                        ["id"] = 7,
+                        ["method"] = "elicitation/create",
+                        ["params"] = new JsonObject { ["mode"] = "url", ["elicitationId"] = "a-1", ["url"] = ApprovalLink, ["message"] = "Approve or deny: file_write" }
+                    };
+                    await events.Writer.WriteAsync("event: message\ndata: " + elicit.ToJsonString() + "\n\n");
+                    string answer = await _elicitationAnswer.Task;
+                    if (answer != "accept")
+                    {
+                        await events.Writer.WriteAsync("event: message\ndata: " + Envelope(id, Text("'file_write' didn't run: it was declined in your client. Nothing ran.", true)).ToJsonString() + "\n\n");
+                        events.Writer.TryComplete();
+                        return;
+                    }
+                }
+
+                await events.Writer.WriteAsync("event: message\ndata: " + Envelope(id, Conclude()).ToJsonString() + "\n\n");
+                events.Writer.TryComplete();
+            });
+            StreamContent content = new StreamContent(new ChannelStream(events.Reader));
+            content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        }
+
+        private static JsonObject Text(string text, bool isError) => new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }), ["isError"] = isError };
+
+        private static JsonObject Envelope(JsonNode id, JsonObject result) => new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result };
+
+        private static HttpResponseMessage Answer(JsonNode id, JsonObject result)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("event: message\ndata: " + Envelope(id, result).ToJsonString() + "\n\n", Encoding.UTF8, "text/event-stream") };
+        }
+
+        private sealed class ChannelStream : Stream
+        {
+            private readonly ChannelReader<string> _reader;
+            private byte[] _pending = Array.Empty<byte>();
+            private int _offset;
+
+            public ChannelStream(ChannelReader<string> reader)
+            {
+                _reader = reader;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => false;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => 0;
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush()
+            {
+            }
+
+            public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (_offset >= _pending.Length)
+                {
+                    if (!await _reader.WaitToReadAsync(cancellationToken) || !_reader.TryRead(out string? next))
+                    {
+                        return 0;
+                    }
+
+                    _pending = Encoding.UTF8.GetBytes(next);
+                    _offset = 0;
+                }
+
+                int n = Math.Min(buffer.Length, _pending.Length - _offset);
+                _pending.AsMemory(_offset, n).CopyTo(buffer);
+                _offset += n;
+                return n;
+            }
+
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         }
 
         private static HttpResponseMessage Json(HttpStatusCode status, JsonObject body)
@@ -273,8 +509,17 @@ namespace Bam.Tests.TestClasses
         /// <summary>The person closes the tab: nothing goes back.</summary>
         internal bool Closes { get; init; }
 
+        /// <summary>The approval pages opened.</summary>
+        internal List<string> ApprovalPages { get; } = new List<string>();
+
         public void Open(Uri uri)
         {
+            if (uri.AbsolutePath.StartsWith("/approvals/", StringComparison.Ordinal))
+            {
+                ApprovalPages.Add(uri.AbsoluteUri);
+                return;
+            }
+
             IReadOnlyDictionary<string, string> query = LoopbackRedirect.Query(uri.PathAndQuery);
             if (Closes)
             {

@@ -45,6 +45,17 @@ bam mcp tools
 
 signs you in to an MCP server and lists its tools.
 
+```
+bam mcp login --server=https://dev.bambot.net/mcp --scope="mcp:read mcp:write"
+bam mcp call --tool=file_write --args='{"path":"demo.txt","content":"hi"}'
+```
+
+calls a tool that changes things. Write tools need the `mcp:write` scope, so sign in with `--scope="mcp:read mcp:write"` first; the default sign-in asks for `mcp:read` only.
+
+A call that needs your approval opens the approval page in your browser, once, and prints its address in case no browser opens. Approve or deny it there with your passkey. `bam` waits and checks back by itself, and prints the tool's result when the call is approved, so you never run the command twice. It says now and then that it's still waiting. If the call is denied, declined, not answered in time, ended by a server restart, or already ran, `bam` prints that once and exits non-zero; nothing runs twice. A call that touches production shows no link: it waits for the owner's approval, and `bam` says so. Ctrl+C while it waits cancels the approval and stops.
+
+`bam` only opens or prints an approval link that is https on the MCP server's own host; any other address is refused and the call stops. It speaks MCP 2026-07-28 and still works with servers on 2025-11-25.
+
 ## More
 
 - [bam-toolkit.sh](https://bam-toolkit.sh): guides and reference.

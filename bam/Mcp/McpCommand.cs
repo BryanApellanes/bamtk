@@ -57,8 +57,24 @@ namespace Bam.Mcp
         /// <summary>How long a sign-in waits for the browser.</summary>
         public TimeSpan SignInTimeout { get; init; } = LoopbackSignIn.DefaultTimeout;
 
-        /// <summary>How long a tool call may take, in minutes: the <see cref="McpHttpClient.ToolCallTimeout"/> bam uses.</summary>
-        internal const int ToolCallMinutes = 5;
+        /// <summary>
+        /// How long one tool-call request may take, in minutes: the <see cref="McpHttpClient.ToolCallTimeout"/> bam uses.  It
+        /// stays above bambot's longest hold of one round (55 seconds) and above its 5-minute approval time, for which an
+        /// older (2025-11-25) client's request is held.
+        /// </summary>
+        internal const int ToolCallMinutes = 6;
+
+        /// <summary>Waits between the rounds of a call that waits for an approval; tests replace it.</summary>
+        public Func<TimeSpan, CancellationToken, Task>? RoundDelay { get; init; }
+
+        /// <summary>The most requests a call waiting for an approval may take.</summary>
+        public int MaxApprovalRounds { get; init; } = McpToolCallRunner.DefaultMaxRounds;
+
+        /// <summary>How long a call may wait for an approval: past the server's own 5 minutes, so the server ends it first.</summary>
+        public TimeSpan MaxApprovalWait { get; init; } = TimeSpan.FromMinutes(6);
+
+        /// <summary>Whether to ask for MCP 2026-07-28 first; false asks for 2025-11-25 only.  Tests use it to play an older client.</summary>
+        public bool PreferLatestProtocol { get; init; } = true;
 
         /// <summary>
         /// Signs in: discovers the server's authorization server, registers once (keeping the client id and a new DPoP
@@ -207,11 +223,35 @@ namespace Bam.Mcp
         /// <returns>What the tool answered.</returns>
         public async Task<McpToolResult> CallAsync(Uri? server, string tool, JsonObject parsed, CancellationToken cancellationToken = default)
         {
+            return (await RunCallAsync(server, tool, parsed, cancellationToken).ConfigureAwait(false)).Result;
+        }
+
+        /// <summary>
+        /// Calls one of the server's tools and carries it through any approval: shows the approval link once (opens it, and
+        /// prints it in case no browser opens), waits and retries by itself until the call is approved and runs, is refused
+        /// or times out, and says now and then that it's still waiting.  A production call shows no link: it says it waits
+        /// for the owner.  Cancelling (Ctrl+C) while it waits sends <c>cancel</c> once so the approval ends.
+        /// </summary>
+        /// <param name="server">The server, or null for the default.</param>
+        /// <param name="tool">The tool's name.</param>
+        /// <param name="parsed">The arguments object.</param>
+        /// <param name="cancellationToken">Stops the call; a call waiting for an approval cancels it first.</param>
+        /// <returns>How the call ended.</returns>
+        public async Task<McpToolCallOutcome> RunCallAsync(Uri? server, string tool, JsonObject parsed, CancellationToken cancellationToken = default)
+        {
             ArgumentException.ThrowIfNullOrWhiteSpace(tool);
             ArgumentNullException.ThrowIfNull(parsed);
-            // This client declares no elicitation capability, so a server won't send an approval link; say why a call may wait.
-            Output.WriteLine($"Calling {ServerText.Printable(tool)}. If the server asks a person to approve it first, this waits for their answer, for up to {ToolCallMinutes} minutes.");
-            return await WithClientAsync(server, (mcp, token) => mcp.CallToolAsync(tool, parsed, token), cancellationToken).ConfigureAwait(false);
+            Output.WriteLine($"Calling {ServerText.Printable(tool)}. If it needs an approval, bam shows the approval link and waits until the call is approved, refused or times out; Ctrl+C stops waiting and cancels the approval.");
+            return await WithClientAsync(server, (mcp, token) =>
+            {
+                McpToolCallRunner runner = new McpToolCallRunner(mcp, new McpApprovalConsole(Output, _browser), _clock)
+                {
+                    MaxRounds = MaxApprovalRounds,
+                    MaxWait = MaxApprovalWait,
+                    Delay = RoundDelay ?? ((delay, waiting) => Task.Delay(delay, _clock, waiting))
+                };
+                return runner.CallAsync(tool, parsed, token);
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -470,7 +510,7 @@ namespace Bam.Mcp
                 session.TokensChanged += (sender, args) => _store.SaveTokens(target, args.Tokens.RefreshToken, args.Tokens.Scope);
                 // The MCP client keeps its own time limits (a tool call may run for minutes), and closes its session when done.
                 HttpClient mcpHttp = new HttpClient(new DpopHttpHandler(session, _network), false) { Timeout = Timeout.InfiniteTimeSpan };
-                await using (McpHttpClient mcp = new McpHttpClient(mcpHttp, target, typeof(McpCommand).Assembly.GetName().Version?.ToString() ?? "1.0.0") { ToolCallTimeout = TimeSpan.FromMinutes(ToolCallMinutes) })
+                await using (McpHttpClient mcp = new McpHttpClient(mcpHttp, target, typeof(McpCommand).Assembly.GetName().Version?.ToString() ?? "1.0.0") { ToolCallTimeout = TimeSpan.FromMinutes(ToolCallMinutes), PreferLatestProtocol = PreferLatestProtocol })
                 {
                     return await act(mcp, cancellationToken).ConfigureAwait(false);
                 }
