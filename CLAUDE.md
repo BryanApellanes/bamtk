@@ -9,7 +9,7 @@ It is a self-contained stack with **no reliance on mainstream third-party framew
 - **Solution:** `bamtk.sln`
 - **Primary branch:** `bamtk` (not `master`/`main`)
 - **50 framework libraries** registered as git submodules under `submodules/`
-- **CLI tool:** `bam/` — a .NET 10 console app packaged as the `bam` NuGet tool (v2.0.0)
+- **CLI tool:** `bam/` — a .NET 10 console app packaged as the `bam-toolkit` .NET tool (command `bam`, v2.0.0), published to nuget.org by `.github/workflows/nuget-publish.yml` (bamtk#274)
 - **Author / Company:** Bryan Apellanes / Three Headz
 
 `bamtk` is the standalone development checkout of the framework. The `Server1` monorepo (`c:/src/repos/Server1`) embeds it as a **nested** git submodule at `domains/*/.bam/submodules/bamtk/`. Framework development happens here; Server1's nested submodules are then advanced to the latest commit.
@@ -159,7 +159,7 @@ Handlebars templates live under `bam.generators/` (e.g. `Class.hbs`, `Dto.hbs`, 
 
 ## Entry-Point READMEs
 
-- `bam/README.md` — the CLI (composite command resolution, `[ConsoleCommand]`, `.bam/tools`).
+- `bam/INTERNALS.md` — the CLI (composite command resolution, `[ConsoleCommand]`, `.bam/tools`, building and releasing the `bam-toolkit` package). `bam/README.md` is the user-facing readme and the package's nuget.org page; `bam/CHANGELOG.md` has a section per release.
 - `submodules/bamdb/rdbms/README.md` — RDBMS integrations (MSSQL, PostgreSQL, MySQL, Oracle, Firebird).
 - `submodules/bamdb/rest/README.md` — REST server over the data layer.
 - `submodules/bamux/README.md` — UX server.

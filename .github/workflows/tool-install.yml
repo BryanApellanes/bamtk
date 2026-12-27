@@ -15,8 +15,14 @@ name: tool-install
 # Shared-runner constraint: the build itself stays in the job's checkout (each project's bin/ and obj/, bamtk#330), but
 # ~/.nuget/packages is the runner account's persistent package cache. On a self-hosted runner, jobs (pull-request
 # jobs included) share that cache. So a caller that publishes must not build on a runner that also runs
-# pull-request jobs; in practice, run it hosted. Keep this workflow free of inputs and secrets: the caller does any
-# publishing in its own job (bamtk#274).
+# pull-request jobs: called from nuget-publish.yml, this job always runs on GitHub-hosted ubuntu-latest, whatever
+# CI_RUNS_ON_LINUX says. Keep this workflow free of inputs and secrets: the caller does any publishing in its own job
+# (bamtk#274).
+#
+# Hand-off to nuget-publish.yml: the script copies the package it installed (and its .snupkg) into a hand-off folder,
+# and this workflow outputs their SHA-256 digests. On a bam-toolkit-v* tag push, and only then, it saves that folder
+# to the Actions cache under a key for this run; the publish job restores it and refuses any file whose digest isn't
+# the one output here.
 
 on:
   pull_request:
@@ -24,13 +30,25 @@ on:
   push:
     branches: [bamtk]
   workflow_call:
+    outputs:
+      version:
+        description: The version of the bam-toolkit package the job installed.
+        value: ${{ jobs.tool-install.outputs.version }}
+      nupkg-sha256:
+        description: The SHA-256 of that .nupkg.
+        value: ${{ jobs.tool-install.outputs.nupkg-sha256 }}
+      snupkg-sha256:
+        description: The SHA-256 of its .snupkg.
+        value: ${{ jobs.tool-install.outputs.snupkg-sha256 }}
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tool-install-${{ github.event_name }}-${{ github.ref }}
+  # Under workflow_call, github.workflow is the caller's name, so a caller's run never cancels (or is cancelled by)
+  # this workflow's own pull-request run for the same ref.
+  group: tool-install-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -41,8 +59,13 @@ jobs:
   tool-install:
     # Never run a fork's code on a self-hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') }}
+    # Hosted when nuget-publish.yml calls it (github.workflow_ref names the caller under workflow_call).
+    runs-on: ${{ contains(github.workflow_ref, '/.github/workflows/nuget-publish.yml@') && 'ubuntu-latest' || fromJSON(vars.CI_RUNS_ON_LINUX || '"ubuntu-latest"') }}
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.hash.outputs.version }}
+      nupkg-sha256: ${{ steps.hash.outputs.nupkg-sha256 }}
+      snupkg-sha256: ${{ steps.hash.outputs.snupkg-sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,4 +80,33 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Pack, clean-install and run the tool
-        run: bash bam/scripts/test-tool-install.sh
+        run: bash bam/scripts/test-tool-install.sh --package-out "$RUNNER_TEMP/handoff"
+
+      - name: Record the installed package's digests
+        id: hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/handoff"
+          package=$(ls | grep -E '^bam-toolkit\.[0-9].*\.nupkg$')
+          version="${package#bam-toolkit.}"
+          version="${version%.nupkg}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::package version '$version' isn't semver"; exit 1; }
+          [ "$(ls | sort | tr '\n' ' ')" = "bam-toolkit.$version.nupkg bam-toolkit.$version.snupkg " ] || { echo "::error::the hand-off holds: $(ls)"; exit 1; }
+          # Hash from stdin, so the output is never escaped for the path (bam.maui#58).
+          nupkg=$(sha256sum < "bam-toolkit.$version.nupkg" | cut -d' ' -f1)
+          snupkg=$(sha256sum < "bam-toolkit.$version.snupkg" | cut -d' ' -f1)
+          echo "bam-toolkit.$version.nupkg sha256 $nupkg"
+          echo "bam-toolkit.$version.snupkg sha256 $snupkg"
+          {
+            echo "version=$version"
+            echo "nupkg-sha256=$nupkg"
+            echo "snupkg-sha256=$snupkg"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Hand the package to nuget-publish
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/bam-toolkit-v') && contains(github.workflow_ref, '/.github/workflows/nuget-publish.yml@')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/handoff
+          key: bam-toolkit-package-${{ github.run_id }}-${{ github.run_attempt }}

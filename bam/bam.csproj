@@ -9,19 +9,27 @@
     <PackageId>bam-toolkit</PackageId>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>bam</ToolCommandName>
+    <!-- The package's one version source. nuget-publish.yml refuses a bam-toolkit-v<version> tag that differs from it,
+         or that bam/CHANGELOG.md has no section for (bamtk#274). -->
     <Version>2.0.0</Version>
     <Authors>Bryan Apellanes</Authors>
     <Company>Three Headz</Company>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <!-- Off, so a plain build doesn't pack: build -c Release, then pack with no-build (bamtk#274). -->
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <Description>The Bam toolkit command line: generate service clients and decorators, and run the toolkit's other tools, with one install.</Description>
     <PackageProjectUrl>https://bam-toolkit.sh</PackageProjectUrl>
     <RepositoryUrl>https://github.com/BryanApellanes/bamtk</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <!-- The nuspec records the repository and the commit the package was built from. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- TODO bamtk#274: replace with <PackageLicenseExpression>, GPL-3.0-only or GPL-3.0-or-later; the owner chooses on
+         the first-publish card. -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>bam;cli;codegen;dotnet-tool</PackageTags>
-    <PackageVersion>2.0.0</PackageVersion>
     <IntermediatePackDir>$(MSBuildProjectDirectory)/obj/pack/$(Configuration)/$(MSBuildThisFileName)/</IntermediatePackDir>
     <PublishDir>$(IntermediatePackDir)$(TargetFramework)/</PublishDir>
     <NoPackageAnalysis>true</NoPackageAnalysis>
