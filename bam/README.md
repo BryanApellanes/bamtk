@@ -45,6 +45,7 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 | `GenerateMenuContainer` | The `generate` menu: `service-client` and `decorator` commands, each with an `-init` companion that writes a starter config. |
 | `GenerateServiceClientCommand` / `GenerateDecoratorCommand` | The console-independent actions behind the `generate` commands. Each validates its config, loads the target assembly and drives the matching `bam.generators` generator. |
 | `McpMenuContainer` / `McpCommand` / `McpCredentialStore` | The `mcp` menu: `login`, `tools`, `call` and `logout`. `McpCommand` does the work, and `McpCredentialStore` keeps each server's client id, DPoP key and refresh token under `~/.bam/mcp`, with a per-server lock. |
+| `DeskMenuContainer` / `DeskKeys` / `DeskKeyEntry` / `DeskLevel` | The `desk` menu: `key create` and `key show`. `DeskKeys` makes a lane's owner-desk signing key (bam.protocol `ActorKeys`, kept with `FileNamedKeyStorage` in a folder per level under `~/.bam/desk/keys`), and `DeskKeyEntry` is its entry for a level's lanes file. |
 
 ## Dependencies
 
@@ -102,6 +103,36 @@ bam mcp logout
 What's kept between runs, per server, is under `~/.bam/mcp`: the client id, the DPoP key the tokens are bound to, the refresh token, and the issuer and exact server URL they belong to. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Anyone with a copy of the folder can act as you until the grant ends. Access tokens are never written down; each run refreshes.
 - If the server's metadata names a different authorization server than the one you signed in with, `tools` and `call` send nothing and ask you to sign in again, and `login` registers afresh with that server.
 - If the authorization server no longer knows `bam`'s client (whoiam.is forgets one unused for 30 days), the next command says so and forgets it, so `login` registers again. A `login` that reuses such a client fails, because the sign-in page never comes back; it forgets the client too, so running `login` again works. A `login` that fails for any other reason (Deny, a closed tab) keeps a sign-in that still works. A client given with `--clientId` is never forgotten or replaced: if the authorization server stops knowing it, `bam` says to get a new id or to `logout` and let `bam` register. A `login --clientId` is saved only once its sign-in succeeds. One `bam mcp` command at a time runs against a server, so two can't spend the same refresh token. Text from the server is printed with escape sequences and direction overrides removed, and a redirect from the server is refused rather than followed.
+
+### Making a lane's desk signing key
+Each session lane signs its requests to the owner desk (threeheadz-platform#16) with its own key: one per lane, machine and level (bamtk#557). The desk never registers a key over the internet. A session makes its key here, and release-ops adds the printed entry to that level's lanes file on the server.
+
+```bash
+bam desk key create --lane=client --level=dev > client.dev.json
+bam desk key show --lane=client --level=dev
+bam desk key show --level=dev --handle=client.vivobook.dev
+```
+
+- `--level` is `dev`, `test` or `production`, spelled out. Every command prints the level it's using, and each level's keys sit in their own folder, `~/.bam/desk/keys/<level>/`, so a dev key can never sign for production.
+- The handle defaults to `<lane>.<machine>.<level>`, such as `client.vivobook.dev`. The machine name is lower-cased, and anything other than a letter, digit, `_` or `-` becomes `-`. Pass `--handle=<handle>` for another: 1 to 64 ASCII letters, digits, `.`, `_` or `-`, starting with a letter or digit. One lane can have keys on several machines, each under its own handle. The lanes file maps every handle to its lane.
+- A lane is up to 32 lower-case letters, digits or `-`, starting with a letter.
+- `create` refuses to replace a key the handle already has, and names its level and lane. `--replace` makes a new one; the old key keeps working until the lanes file has the new entry instead.
+- `show` reads the public key and fingerprint from the saved key itself, so you can check them against a lanes file before adding an entry. Given `--lane`, it refuses a key made for another lane.
+- The entry goes to stdout, so `> file.json` captures just it. Everything else goes to stderr. The entry is one JSON object with only public values, fields in this order:
+
+```json
+{
+  "lane": "client",
+  "handle": "client.vivobook.dev",
+  "level": "dev",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n",
+  "fingerprint": "64 lower-case hex digits"
+}
+```
+
+`publicKey` is the ECC key, the one bam.protocol's request proofs are signed with. `fingerprint` is `PublicKeyFingerprint.Of` of it: SHA-256 of its canonical DER SubjectPublicKeyInfo. The desk recomputes it and refuses an entry it doesn't match. The private halves never leave `~/.bam/desk/keys/<level>/`, and neither command prints or logs them. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Lanes on one machine run as the same user, so separate keys stop mistakes and let one lane be cut off, but don't stop a hostile session on that machine (see the design). Set `BAM_DESK_KEYS` to keep the keys somewhere else.
+
+The commands are named `key-create` and `key-show`. Typing them as two words works through bam.command's two-word commands (bam.command#19).
 
 ### Checking a catalog
 `bam catalog check` reads a `catalog.json` the way a host does, with bam.catalog's `FileCatalogSource` and `CatalogRules` (`submodules/bam.catalog/README.md`), and says whether it's sound (bamtk#517, story 4 of threeheadz-tracker#94).
