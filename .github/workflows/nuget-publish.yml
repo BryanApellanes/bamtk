@@ -212,7 +212,8 @@ jobs:
           set -euo pipefail
           skip=(); [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && skip=(--skip-duplicate)
           dotnet nuget push "$PACKAGE" --no-symbols "${skip[@]}" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
-          echo "Pushed bam-toolkit $VERSION: https://www.nuget.org/packages/bam-toolkit/$VERSION"
+          if [ "${#skip[@]}" -gt 0 ]; then outcome="Pushed (or already on nuget.org)"; else outcome="Pushed"; fi
+          echo "$outcome bam-toolkit $VERSION: https://www.nuget.org/packages/bam-toolkit/$VERSION"
 
       - name: Push the symbols to nuget.org
         shell: bash
@@ -222,4 +223,5 @@ jobs:
           set -euo pipefail
           skip=(); [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && skip=(--skip-duplicate)
           dotnet nuget push "$SYMBOLS" "${skip[@]}" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
-          echo "Pushed bam-toolkit $VERSION symbols"
+          if [ "${#skip[@]}" -gt 0 ]; then outcome="Pushed (or already on nuget.org)"; else outcome="Pushed"; fi
+          echo "$outcome bam-toolkit $VERSION symbols"
