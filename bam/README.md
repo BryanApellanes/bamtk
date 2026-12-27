@@ -12,7 +12,7 @@ You need the .NET 10 SDK.
 dotnet tool install --global bam-toolkit
 ```
 
-Update with `dotnet tool update --global bam-toolkit`. If nuget.org doesn't have the package yet ([bamtk#274](https://github.com/BryanApellanes/bamtk/issues/274)), build it from source: see [Build from source](https://github.com/BryanApellanes/bamtk/blob/bamtk/bam/INTERNALS.md#build-from-source).
+Update with `dotnet tool update --global bam-toolkit`. To build it from source instead, see [Build from source](https://github.com/BryanApellanes/bamtk/blob/bamtk/bam/INTERNALS.md#build-from-source).
 
 ## First commands
 
@@ -24,10 +24,13 @@ lists every command with its subcommands. `bam <command> --help` lists one comma
 
 ```
 bam generate service-client-init
-bam generate ServiceClient --config "$PWD/BamServiceClientGenerationConfig.yaml"
 ```
 
-writes a starter config to the current folder, then generates a typed service client from it. Pass `--config` a full path.
+writes a starter config, `BamServiceClientGenerationConfig.yaml`, to the current folder. Set its `AssemblyPath` to your compiled service assembly and its `ServiceTypeName` to the service's fully-qualified type name, then generate a typed service client from it (pass `--config` a full path):
+
+```
+bam generate ServiceClient --config "$PWD/BamServiceClientGenerationConfig.yaml"
+```
 
 ```
 bam catalog check --file=catalog/catalog.json
@@ -36,7 +39,7 @@ bam catalog check --file=catalog/catalog.json
 says whether a catalog file is sound and lists every problem it finds.
 
 ```
-bam mcp login --server=https://dev.bambot.net/mcp
+bam mcp login --server=https://bambot.net/mcp
 bam mcp tools
 ```
 

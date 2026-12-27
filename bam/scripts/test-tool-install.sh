@@ -61,8 +61,8 @@ fail() {
 }
 
 echo "== build"
-# bam.csproj sets GeneratePackageOnBuild, and with that set `dotnet pack` doesn't build: it packs whatever is already
-# in obj/ and the submodules' output. Build first so the package holds this checkout's code, and a clean checkout
+# `dotnet pack --no-build` packs whatever is already in obj/ and the submodules' output (bam.csproj doesn't pack on
+# build). Build first so the package holds this checkout's code, and a clean checkout
 # (a CI runner) has something to pack. ContinuousIntegrationBuild is a global property, so it reaches every referenced
 # project too.
 dotnet build "$(native "$PROJECT")" -c Release -p:ContinuousIntegrationBuild=true --nologo -v quiet
@@ -77,6 +77,8 @@ echo "packed $PACKAGE"
 
 echo "== the package holds no build-machine paths"
 # Each assembly names its .pdb; without ContinuousIntegrationBuild that name is the absolute path under the checkout.
+# Portable .pdb files store source paths as separate components, so this grep finds a leak through the .dll files;
+# that's enough to catch a build without ContinuousIntegrationBuild.
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 UNPACKED="$WORK/unpacked"
 mkdir -p "$UNPACKED"

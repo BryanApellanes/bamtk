@@ -5,7 +5,9 @@ name: nuget-publish
 #
 # A tag bam-toolkit-v<version> on bamtk runs three jobs:
 # - check: refuses the tag unless it's on bamtk, <version> equals <Version> in bam/bam.csproj (the package's only
-#   version source), and bam/CHANGELOG.md has a "## <version>" section.
+#   version source), bam/CHANGELOG.md has a "## <version>" section, and the nuget environment exists with a required
+#   reviewer and a deployment policy that admits bam-toolkit-v* tags only. GitHub creates a missing environment with
+#   no protection when a job names it, so check, not publish, reads it, and fails closed.
 # - test: tool-install.yml through workflow_call. It builds -c Release with ContinuousIntegrationBuild, packs with
 #   --no-build, installs the package into an empty tool path from a feed holding only that package, runs it, and
 #   outputs the SHA-256 of the .nupkg and .snupkg it installed. Called from here it runs on GitHub-hosted ubuntu-latest,
@@ -22,8 +24,11 @@ name: nuget-publish
 # breaks publishing. No author signature: the package relies on nuget.org's repository signature (owner, 2026-12-17).
 #
 # A failed publish can be re-run on its own: the restore falls back to this run's earlier attempt, and the digest check
-# still applies. The cache entry is evicted after 7 days without access, so an approval later than that misses it;
-# re-run all jobs then (test packs the same tag again and outputs new digests).
+# still applies. The .nupkg and the .snupkg are pushed in separate steps, so a re-run finishes a publish that stopped
+# between them: on a re-run (run_attempt above 1) each push skips a version nuget.org already holds, while a first
+# attempt that meets an existing version still fails. The cache entry is evicted after 7 days without access, so an
+# approval later than that misses it; re-run all jobs then (test packs the same tag again and outputs new digests,
+# and a .nupkg nuget.org already holds is refused unless it's a re-run).
 #
 # Run by hand (workflow_dispatch), or on a pull request that touches the release path, only check and test run: a dry
 # run that publishes nothing.
@@ -54,9 +59,13 @@ env:
 
 jobs:
   check:
-    # Reads files and git history only: no build, no secrets, a read-only token.
+    # Reads files, git history and the nuget environment's settings only: no build, no secrets, a read-only token.
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # GET .../environments/nuget and its deployment policies need the Actions read permission.
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -72,6 +81,30 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor "$GITHUB_SHA" origin/bamtk || { echo "::error::$GITHUB_REF_NAME points at a commit that isn't on bamtk."; exit 1; }
+
+      - name: Refuse a tag unless the nuget environment requires a reviewer and admits release tags only
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Fails closed: a missing environment, an API error or an unexpected answer all refuse the tag.
+          summary=$(gh api "repos/$GITHUB_REPOSITORY/environments/nuget" --jq '"\([.protection_rules[]?.type] | sort | join(",")) \([.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length) \(.deployment_branch_policy.custom_branch_policies // false)"') \
+            || { echo "::error::couldn't read the nuget environment; it must exist, with a required reviewer and a bam-toolkit-v* tag policy, before a release tag"; exit 1; }
+          read -r types reviewers custom <<< "$summary"
+          [[ "$reviewers" =~ ^[0-9]+$ ]] || { echo "::error::unexpected answer for the nuget environment: $summary"; exit 1; }
+          case ",$types," in *,required_reviewers,*) ;; *) echo "::error::the nuget environment has no required reviewer (rules: ${types:-none})"; exit 1;; esac
+          case ",$types," in *,branch_policy,*) ;; *) echo "::error::the nuget environment has no deployment policy (rules: ${types:-none})"; exit 1;; esac
+          [ "$reviewers" -ge 1 ] || { echo "::error::the nuget environment's required-reviewer rule names nobody"; exit 1; }
+          [ "$custom" = "true" ] || { echo "::error::the nuget environment's deployment policy isn't a custom tag policy"; exit 1; }
+          policies=$(gh api "repos/$GITHUB_REPOSITORY/environments/nuget/deployment-branch-policies" --jq '.branch_policies[] | "\(.type // "branch") \(.name)"') \
+            || { echo "::error::couldn't read the nuget environment's deployment policies"; exit 1; }
+          [ -n "$policies" ] || { echo "::error::the nuget environment's deployment policy admits nothing"; exit 1; }
+          while read -r type name; do
+            [ "$type" = "tag" ] && [[ "$name" == bam-toolkit-v* ]] || { echo "::error::the nuget environment admits '$type $name'; it must admit bam-toolkit-v* tags only"; exit 1; }
+          done <<< "$policies"
+          echo "nuget environment: rules $types, $reviewers reviewer(s), policies: $(printf '%s' "$policies" | tr '\n' ';')"
 
       - name: Refuse a version without a changelog section, or a tag that doesn't match it
         id: version
@@ -105,8 +138,8 @@ jobs:
     uses: ./.github/workflows/tool-install.yml
 
   publish:
-    # Tag pushes only, never a dispatch or a pull request, after check and test pass. The nuget environment accepts
-    # release tags only, and the owner approves each run.
+    # Tag pushes only, never a dispatch or a pull request, after check and test pass. check refused the tag unless the
+    # nuget environment admits release tags only and requires a reviewer, who approves each run.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/bam-toolkit-v')
     needs: [ check, test ]
     runs-on: ubuntu-latest
@@ -160,6 +193,7 @@ jobs:
           verify "bam-toolkit.$v.nupkg" "$NUPKG_SHA256"
           verify "bam-toolkit.$v.snupkg" "$SNUPKG_SHA256"
           echo "PACKAGE=$handoff/bam-toolkit.$v.nupkg" >> "$GITHUB_ENV"
+          echo "SYMBOLS=$handoff/bam-toolkit.$v.snupkg" >> "$GITHUB_ENV"
           echo "VERSION=$v" >> "$GITHUB_ENV"
 
       - name: Get a short-lived nuget.org key
@@ -168,13 +202,24 @@ jobs:
         with:
           user: bryanapellanes
 
-      - name: Push to nuget.org
+      # The runner's own .NET is enough to push; nothing is built here. Two steps, so a re-run finishes a publish that
+      # stopped between them. Only a re-run skips a version nuget.org already holds.
+      - name: Push the package to nuget.org
         shell: bash
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           set -euo pipefail
-          # The runner's own .NET is enough to push; nothing is built here. The .snupkg beside the .nupkg is pushed
-          # with it.
-          dotnet nuget push "$PACKAGE" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          skip=(); [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && skip=(--skip-duplicate)
+          dotnet nuget push "$PACKAGE" --no-symbols "${skip[@]}" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
           echo "Pushed bam-toolkit $VERSION: https://www.nuget.org/packages/bam-toolkit/$VERSION"
+
+      - name: Push the symbols to nuget.org
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          skip=(); [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && skip=(--skip-duplicate)
+          dotnet nuget push "$SYMBOLS" "${skip[@]}" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          echo "Pushed bam-toolkit $VERSION symbols"
