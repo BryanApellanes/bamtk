@@ -79,6 +79,15 @@ namespace Bam.Tests.TestClasses
         /// <summary>Sends the link again with every state-only round, to show the client shows it once.</summary>
         internal bool ApprovalLinkEveryRound { get; set; }
 
+        /// <summary>A 2025-11-25 approved call is held after the elicitation is answered until the request is stopped.</summary>
+        internal bool ApprovalHoldLegacyForever { get; set; }
+
+        /// <summary>The request ids named by <c>notifications/cancelled</c>, in order.</summary>
+        internal List<int> CancelledRequests { get; } = new List<int>();
+
+        /// <summary>The JSON-RPC id of each approval-path tool call, in order.</summary>
+        internal List<int> ApprovalCallIds { get; } = new List<int>();
+
         /// <summary>How long a state-only round is held.</summary>
         internal TimeSpan ApprovalHold { get; set; } = TimeSpan.Zero;
 
@@ -157,7 +166,7 @@ namespace Bam.Tests.TestClasses
                 case "https://id.test/oauth/token":
                     return await TokenAsync(request, body);
                 case "https://mcp.test/mcp":
-                    return await McpAsync(request, body);
+                    return await McpAsync(request, body, cancellationToken);
                 default:
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
@@ -231,7 +240,7 @@ namespace Bam.Tests.TestClasses
             return Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = access, ["token_type"] = "DPoP", ["expires_in"] = ExpiresIn, ["refresh_token"] = refresh, ["scope"] = scope + ScopeSuffix });
         }
 
-        private async Task<HttpResponseMessage> McpAsync(HttpRequestMessage request, string body)
+        private async Task<HttpResponseMessage> McpAsync(HttpRequestMessage request, string body, CancellationToken cancellationToken)
         {
             McpCalls++;
             AuthenticationHeaderValue? authorization = request.Headers.Authorization;
@@ -270,6 +279,11 @@ namespace Bam.Tests.TestClasses
             McpMethods.Add(message["method"]!.GetValue<string>());
             if (!message.ContainsKey("id"))
             {
+                if (message["method"]!.GetValue<string>() == "notifications/cancelled" && message["params"]?["requestId"] is JsonValue cancelled && cancelled.TryGetValue(out int cancelledId))
+                {
+                    CancelledRequests.Add(cancelledId);
+                }
+
                 return new HttpResponseMessage(HttpStatusCode.Accepted);
             }
 
@@ -283,7 +297,7 @@ namespace Bam.Tests.TestClasses
 
             if (method == "tools/call" && message["params"]?["name"]?.GetValue<string>() == "file_write")
             {
-                return await ApprovalAsync(message["id"]!.DeepClone(), message["params"]!.AsObject(), request);
+                return await ApprovalAsync(message["id"]!.DeepClone(), message["params"]!.AsObject(), request, cancellationToken);
             }
             JsonObject result = method switch
             {
@@ -306,9 +320,10 @@ namespace Bam.Tests.TestClasses
 
         // bambot's approval path (bambot#506/#524) on the MCP C# SDK's wire shapes: the link once, then the state alone,
         // then the ending; for a 2025-11-25 client, elicitation/create on the call's stream and the ending after the answer.
-        private async Task<HttpResponseMessage> ApprovalAsync(JsonNode id, JsonObject parameters, HttpRequestMessage request)
+        private async Task<HttpResponseMessage> ApprovalAsync(JsonNode id, JsonObject parameters, HttpRequestMessage request, CancellationToken cancellationToken)
         {
             ApprovalCalls.Add((JsonObject)parameters.DeepClone());
+            ApprovalCallIds.Add(id.GetValue<int>());
             if (ApprovalTooManyOn.Contains(ApprovalCalls.Count))
             {
                 HttpResponseMessage slow = Json(HttpStatusCode.TooManyRequests, new JsonObject { ["code"] = "too_many_requests", ["message"] = "Too many requests; wait and try again." });
@@ -316,15 +331,16 @@ namespace Bam.Tests.TestClasses
                 return slow;
             }
 
+            if (!Latest)
+            {
+                // 2025-11-25 has no inputResponses or requestState: a real older server ignores them, so every call is a new call.
+                return Legacy(id, cancellationToken);
+            }
+
             string? action = parameters["inputResponses"]?["approval"]?["action"]?.GetValue<string>();
             if (action is "decline" or "cancel")
             {
                 return Answer(id, Text("'file_write' didn't run: it was declined in your client. Nothing ran.", true));
-            }
-
-            if (!Latest)
-            {
-                return Legacy(id);
             }
 
             string? state = parameters["requestState"]?.GetValue<string>();
@@ -386,7 +402,7 @@ namespace Bam.Tests.TestClasses
             return Text("wrote demo.txt", false);
         }
 
-        private HttpResponseMessage Legacy(JsonNode id)
+        private HttpResponseMessage Legacy(JsonNode id, CancellationToken cancellationToken)
         {
             Channel<string> events = Channel.CreateUnbounded<string>();
             _elicitationAnswer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -406,6 +422,19 @@ namespace Bam.Tests.TestClasses
                     if (answer != "accept")
                     {
                         await events.Writer.WriteAsync("event: message\ndata: " + Envelope(id, Text("'file_write' didn't run: it was declined in your client. Nothing ran.", true)).ToJsonString() + "\n\n");
+                        events.Writer.TryComplete();
+                        return;
+                    }
+                }
+
+                if (ApprovalHoldLegacyForever)
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.Infinite, cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
                         events.Writer.TryComplete();
                         return;
                     }

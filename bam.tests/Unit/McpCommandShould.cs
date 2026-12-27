@@ -485,7 +485,9 @@ namespace Bam.Tests.Unit
                         ["'file_write' didn't run: nobody answered in time. Nothing ran."] = nameof(McpCallEnding.TimedOut),
                         ["'file_write' didn't run: bambot stopped before it was answered. Nothing ran."] = nameof(McpCallEnding.Restarted),
                         ["This approved call to 'file_write' already ran. Call again to ask for a new approval."] = nameof(McpCallEnding.AlreadyRan),
-                        ["Your sign-in ended before 'file_write' ran. Nothing ran; sign in again and call with the same arguments."] = nameof(McpCallEnding.SignInEnded)
+                        ["Your sign-in ended before 'file_write' ran. Nothing ran; sign in again and call with the same arguments."] = nameof(McpCallEnding.SignInEnded),
+                        ["Access to the path is denied."] = nameof(McpCallEnding.Failed),
+                        ["The tool timed out or was cancelled from inside"] = nameof(McpCallEnding.Failed)
                     };
                     List<EndingLine> lines = new List<EndingLine>();
                     foreach (KeyValuePair<string, string> ending in endings)
@@ -506,7 +508,7 @@ namespace Bam.Tests.Unit
                     foreach (EndingLine line in outcome.Lines)
                     {
                         because.ItsTrue($"{line.Expected} is read as {line.Read}", line.Read == line.Expected);
-                        because.ItsTrue($"{line.Expected} fails the command ({line.Refusal})", line.Refused && line.Refusal.Contains("ended without running it this time", StringComparison.Ordinal));
+                        because.ItsTrue($"{line.Expected} fails the command ({line.Refusal})", line.Refused && line.Refusal.Contains(line.Expected == nameof(McpCallEnding.Failed) ? "reported an error" : "ended without running it this time", StringComparison.Ordinal));
                         because.ItsTrue($"{line.Expected} prints once ({line.Printed})", line.Printed == 1);
                         because.ItsTrue($"{line.Expected} sends nothing after its ending ({line.Posts} posts) and runs nothing", line.Posts == 3 && line.Runs == 0);
                     }
@@ -582,6 +584,35 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void StopAHeldCallOnA20251125ServerWithoutCallingItAgain()
+        {
+            When.A<McpCommandScenario>("on a 2025-11-25 server, Ctrl+C stops the held call and sends notifications/cancelled for it, never a second tools/call", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalHoldLegacyForever = true };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
+                    {
+                        thrown = Catch(() => command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token).GetAwaiter().GetResult());
+                    }
+
+                    return new LegacyCancelPrinted(thrown, output.ToString(), server.ApprovalCallIds.ToList(), server.CancelledRequests.ToList(), string.Join(",", server.ElicitationAnswers), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<LegacyCancelPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the approval.") == 1);
+                    because.ItsTrue($"the tool is called exactly once ({outcome.CallIds.Count})", outcome.CallIds.Count == 1);
+                    because.ItsTrue($"and the held call is named once by notifications/cancelled ({string.Join(",", outcome.Cancelled)})", outcome.Cancelled.Count == 1 && outcome.Cancelled[0] == outcome.CallIds[0]);
+                    because.ItsTrue($"after the link was accepted ({outcome.Answers}), nothing ran", outcome.Answers == "accept" && outcome.Runs == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void SayAProductionCallWaitsForTheOwner()
         {
             When.A<McpCommandScenario>("shows no link for a production call and says it waits for the owner", (scenario) =>
@@ -599,6 +630,36 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"it says once that the call waits for the owner ({outcome.Printed})", Count(outcome.Printed, "This call waits for the owner's approval") == 1);
                     because.ItsTrue("no link is printed or opened", outcome.Opened == 0 && !outcome.Printed.Contains("go to:", StringComparison.Ordinal));
                     because.ItsTrue($"the call ends when the owner answers ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.Ran));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SayA20251125ProductionCallStillWaitsForTheOwner()
+        {
+            When.A<McpCommandScenario>("on a 2025-11-25 server, a production call whose hold ends with the server's waiting sentence ends as an owner wait, while an access-denied error is the tool's error", (scenario) =>
+                {
+                    const string waiting = "'file_write' is waiting for the owner's approval. Nothing has run; call again later with the same arguments.";
+                    StandInMcpServer held = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalProduction = true, ApprovalEnding = waiting };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(held, new StandInBrowser(held), output);
+                    McpToolCallOutcome owner = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt")).GetAwaiter().GetResult();
+                    command.WriteResult(owner.Result);
+
+                    StandInMcpServer denied = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalProduction = true, ApprovalEnding = "Access to the path is denied." };
+                    McpCommand deniedCommand = SignedIn(denied, new StandInBrowser(denied), new StringWriter());
+                    McpToolCallOutcome error = deniedCommand.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt")).GetAwaiter().GetResult();
+                    return new OlderOwnerPrinted(owner.Ending.ToString(), McpMenuContainer.Refusal("file_write", owner.Ending), Count(output.ToString(), waiting), held.ApprovalCalls.Count,
+                        error.Ending.ToString(), McpMenuContainer.Refusal("file_write", error.Ending));
+                })
+                .TheTest
+                .ShouldPass<OlderOwnerPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the held production call ends as still waiting ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.StillWaiting));
+                    because.ItsTrue($"and says so, not that the tool reported an error ({outcome.Refusal})", outcome.Refusal.Contains("ended without running it this time", StringComparison.Ordinal) && !outcome.Refusal.Contains("reported an error", StringComparison.Ordinal));
+                    because.ItsTrue($"the server's sentence prints once ({outcome.Printed}) after one call ({outcome.Calls})", outcome.Printed == 1 && outcome.Calls == 1);
+                    because.ItsTrue($"an access-denied error there is still the tool's error ({outcome.ErrorEnding}: {outcome.ErrorRefusal})", outcome.ErrorEnding == nameof(McpCallEnding.Failed) && outcome.ErrorRefusal.Contains("reported an error", StringComparison.Ordinal));
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -748,6 +809,10 @@ namespace Bam.Tests.Unit
         private sealed record BadLinks(List<BadLinkLine> Lines);
 
         private sealed record CancelPrinted(string Thrown, string Printed, int Cancels, bool CancelKeptState, int Runs);
+
+        private sealed record OlderOwnerPrinted(string Ending, string Refusal, int Printed, int Calls, string ErrorEnding, string ErrorRefusal);
+
+        private sealed record LegacyCancelPrinted(string Thrown, string Printed, List<int> CallIds, List<int> Cancelled, string Answers, int Runs);
 
         private sealed record OwnerPrinted(string Printed, int Opened, string Ending);
 
