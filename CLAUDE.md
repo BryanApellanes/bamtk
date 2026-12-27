@@ -8,7 +8,7 @@ It is a self-contained stack with **no reliance on mainstream third-party framew
 
 - **Solution:** `bamtk.sln`
 - **Primary branch:** `bamtk` (not `master`/`main`)
-- **44 framework libraries** registered as git submodules under `submodules/`
+- **50 framework libraries** registered as git submodules under `submodules/`
 - **CLI tool:** `bam/` — a .NET 10 console app packaged as the `bam-toolkit` .NET tool (command `bam`, v2.0.0), published to nuget.org by `.github/workflows/nuget-publish.yml` (bamtk#274)
 - **Author / Company:** Bryan Apellanes / Three Headz
 
@@ -20,7 +20,7 @@ It is a self-contained stack with **no reliance on mainstream third-party framew
 bamtk/
 ├── bam/                     # The `bam` CLI console app (.NET 10 NuGet tool)
 ├── bam.tests/               # Tests for the CLI
-├── submodules/              # 44 framework libraries, each its own git submodule
+├── submodules/              # 50 framework libraries, each its own git submodule
 │   ├── bam.base/            #   core primitives: ServiceRegistry, BamProfile, ...
 │   ├── bam.command/         #   command brokering/parsing (BamCommandContext, CommandBroker)
 │   ├── bam.console/         #   ConsoleMenuContainer, [ConsoleCommand]
@@ -153,7 +153,7 @@ Handlebars templates live under `bam.generators/` (e.g. `Class.hbs`, `Dto.hbs`, 
 ## Git Workflow
 
 - **Main branch:** `bamtk` (not `master`/`main`).
-- **Submodules:** 44 libraries, all on the `git@github.com:BryanApellanes/<name>.git` remote pattern. After changing a submodule, commit inside it first, then update the pointer in `bamtk`.
+- **Submodules:** 50 libraries, all on the `git@github.com:BryanApellanes/<name>.git` remote pattern. After changing a submodule, commit inside it first, then update the pointer in `bamtk`.
 - **Helpers:** `commit-submodules.sh` (commit across submodules), `git-rm-submodule.sh` (remove a submodule), `replace_branch.sh`.
 - **Worktrees:** per global convention, start code work in a worktree at `~/.claude/workspaces/{branchName}` based on `bamtk`.
 
@@ -170,4 +170,4 @@ Handlebars templates live under `bam.generators/` (e.g. `Class.hbs`, `Dto.hbs`, 
 - **`submodules/legacy/`** holds legacy code — avoid modifying unless explicitly asked.
 - **Custom stack everywhere:** reach for `ServiceRegistry`, `bamtest`, and the built-in data/server libraries before introducing an external dependency; matching the existing pattern is the priority.
 - **Build artifacts live in each project's `bin/`/`obj/`.** Test reports and coverage go under `~/.bam/test/runs/<short sha>-<checkout id>/`, one folder per checkout and commit (bamtk#370), and installed tools under `~/.bam/tools/`.
-- When making design decisions or bug fixes, reference the entire codebase (all 44 submodules) and the relevant entry-point READMEs for context.
+- When making design decisions or bug fixes, reference the entire codebase (all 50 submodules) and the relevant entry-point READMEs for context.
