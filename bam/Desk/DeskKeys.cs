@@ -69,7 +69,9 @@ namespace Bam.Desk
 
         /// <summary>
         /// Makes a key pair for a lane at a level, keeps it on this machine and writes its entry. It refuses to replace a
-        /// key the handle already has unless <paramref name="replace"/> is true.
+        /// key the handle already has unless <paramref name="replace"/> is true. A replaced key pair, and its entry, are
+        /// kept aside under the same names with <c>.replaced-&lt;UTC time&gt;</c> added, so a mistaken replace can be undone
+        /// by renaming them back. Until the level's lanes file has the new entry, the lane can't sign at that level.
         /// </summary>
         /// <param name="lane">The lane, such as <c>client</c>.</param>
         /// <param name="level">The level: <c>dev</c>, <c>test</c> or <c>production</c>.</param>
@@ -86,11 +88,18 @@ namespace Bam.Desk
             Info.WriteLine($"Level: {checkedLevel}. Lane: {checkedLane}. Handle: {checkedHandle}.");
 
             FileNamedKeyStorage storage = Storage(checkedLevel);
-            if (!replace && HasAnyKey(storage, checkedHandle))
+            bool hasKey = HasAnyKey(storage, checkedHandle);
+            DeskKeyEntry? existing = hasKey ? ReadEntry(checkedLevel, checkedHandle) : null;
+            string owner = existing is null ? string.Empty : $" for the {existing.Lane} lane";
+            if (hasKey && !replace)
             {
-                DeskKeyEntry? existing = ReadEntry(checkedLevel, checkedHandle);
-                string owner = existing is null ? string.Empty : $" for the {existing.Lane} lane";
-                throw new InvalidOperationException($"There's already a {checkedLevel} key{owner} under the handle {checkedHandle} in {storage.RootPath}. Pass --replace to make a new one; the old key stops working once the {checkedLevel} lanes file has the new entry instead.");
+                throw new InvalidOperationException($"There's already a {checkedLevel} key{owner} under the handle {checkedHandle} in {storage.RootPath}. Pass --replace to make a new one. The old key is kept aside, and the lane can't sign at {checkedLevel} until the {checkedLevel} lanes file has the new entry.");
+            }
+
+            if (hasKey)
+            {
+                string kept = KeepAside(storage, checkedLevel, checkedHandle);
+                Info.WriteLine($"Replacing the {checkedLevel} key{owner} under {checkedHandle}. The old key and entry are kept in {storage.RootPath} with {kept} added to their names; rename them back to undo. The {checkedLane} lane can't sign at {checkedLevel} until the {checkedLevel} lanes file has the new entry.");
             }
 
             DeskKeyEntry entry;
@@ -101,7 +110,7 @@ namespace Bam.Desk
             }
 
             File.WriteAllText(EntryPath(checkedLevel, checkedHandle), entry.ToJson());
-            Info.WriteLine($"{(replace ? "Made a new" : "Made a")} {checkedLevel} key for the {checkedLane} lane. Its private half stays in {storage.RootPath}.");
+            Info.WriteLine($"{(hasKey ? "Made a new" : "Made a")} {checkedLevel} key for the {checkedLane} lane. Its private half stays in {storage.RootPath}.");
             Info.WriteLine($"Add the entry below to the {checkedLevel} lanes file's keys. Its fingerprint is {entry.Fingerprint}.");
             Output.WriteLine(entry.ToJson());
             return entry;
@@ -175,7 +184,44 @@ namespace Bam.Desk
                 throw new ArgumentException($"\"{DeskLevel.Printable(chosen)}\" can't be a handle: a handle is 1 to 64 ASCII letters, digits, '.', '_' or '-', starting with a letter or digit.{why}");
             }
 
+            // A handle that ends in another level's name would read as that level in a lanes file.
+            string last = chosen.Substring(chosen.LastIndexOf('.') + 1);
+            if (DeskLevel.All.Contains(last, StringComparer.Ordinal) && !string.Equals(last, level, StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"The handle {chosen} ends in {last}, but the level is {level}. End it in .{level}, or leave --handle out.");
+            }
+
             return chosen;
+        }
+
+        // Copies the handle's key pair and entry to names ending .replaced-<UTC time>, through the same storage, so the
+        // copies get the same file modes. Returns the suffix.
+        private string KeepAside(FileNamedKeyStorage storage, string level, string handle)
+        {
+            string suffix = ".replaced-" + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+            foreach (string name in new[] { ActorKeys.RsaKeyName(handle), ActorKeys.EccKeyName(handle) })
+            {
+                byte[]? bytes = storage.GetNamedKey(name);
+                if (bytes is { Length: > 0 })
+                {
+                    try
+                    {
+                        storage.SaveNamedKey(name + suffix, bytes);
+                    }
+                    finally
+                    {
+                        Array.Clear(bytes);
+                    }
+                }
+            }
+
+            string entry = EntryPath(level, handle);
+            if (File.Exists(entry))
+            {
+                File.Copy(entry, Path.Combine(Root, level, ActorKeys.EccKeyName(handle) + suffix + EntrySuffix), false);
+            }
+
+            return suffix;
         }
 
         private static string Lane(string? lane)

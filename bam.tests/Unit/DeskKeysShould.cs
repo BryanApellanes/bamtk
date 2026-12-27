@@ -68,9 +68,17 @@ namespace Bam.Tests.Unit
                     DeskKeyEntry first = Keys(root, "box").Create("client", "test", null, false);
                     string refused = Catch(() => Keys(root, "box").Create("client", "test", null, false));
                     DeskKeyEntry kept = Keys(root, "box").Show("client", "test", null);
-                    DeskKeyEntry replaced = Keys(root, "box").Create("client", "test", null, true);
+                    StringWriter replaceInfo = new StringWriter();
+                    DeskKeyEntry replaced = Keys(root, "box", new StringWriter(), replaceInfo).Create("client", "test", null, true);
                     DeskKeyEntry shown = Keys(root, "box").Show("client", "test", null);
-                    return new ReplaceOutcome(first.Fingerprint, refused, kept.Fingerprint, replaced.Fingerprint, shown.Fingerprint);
+                    string folder = Path.Combine(root, "test");
+                    string[] asidePems = Directory.GetFiles(folder, "*.replaced-*.pem");
+                    string? asideEcc = asidePems.SingleOrDefault(path => Path.GetFileName(path).Contains("-ecc.replaced-", StringComparison.Ordinal));
+                    string? asideFingerprint = asideEcc is null ? null : PublicKeyFingerprint.Of(PublicPem(File.ReadAllText(asideEcc)));
+                    string[] asideEntries = Directory.GetFiles(folder, "*.replaced-*.entry.json");
+                    DeskKeyEntry? asideEntry = asideEntries.Length == 1 ? DeskKeyEntry.FromJson(File.ReadAllText(asideEntries[0])) : null;
+                    DeskKeyEntry web = Keys(root, "box").Create("web", "test", replaced.Handle, true);
+                    return new ReplaceOutcome(first.Fingerprint, refused, kept.Fingerprint, replaced.Fingerprint, shown.Fingerprint, asidePems.Length, asideFingerprint, asideEntry?.Fingerprint, replaceInfo.ToString(), web.Lane);
                 })
                 .TheTest
                 .ShouldPass<ReplaceOutcome>((because, outcome) =>
@@ -79,6 +87,12 @@ namespace Bam.Tests.Unit
                     because.ItsTrue("the refused create left the key as it was", outcome.Kept == outcome.First);
                     because.ItsTrue("--replace makes a new key", outcome.Replaced != outcome.First);
                     because.ItsTrue("and show then gives the new one", outcome.ShownAfter == outcome.Replaced);
+                    because.ItsTrue($"the refusal says the old key is kept aside and the lane can't sign until the new entry is in ({outcome.Refused})", outcome.Refused.Contains("kept aside", StringComparison.Ordinal) && outcome.Refused.Contains("can't sign at test", StringComparison.Ordinal));
+                    because.ItsTrue($"the replaced pair is kept aside ({outcome.AsidePems} files)", outcome.AsidePems == 2);
+                    because.ItsTrue("the kept ECC key is the old one", outcome.AsideFingerprint == outcome.First);
+                    because.ItsTrue("and so is the kept entry", outcome.AsideEntryFingerprint == outcome.First);
+                    because.ItsTrue($"replacing says whose key it was, where the old one went, and that the lane can't sign yet ({outcome.ReplaceInfo})", outcome.ReplaceInfo.Contains("Replacing the test key for the client lane", StringComparison.Ordinal) && outcome.ReplaceInfo.Contains("rename them back", StringComparison.Ordinal) && outcome.ReplaceInfo.Contains("can't sign at test", StringComparison.Ordinal));
+                    because.ItsTrue("a replace for another lane gives the handle to that lane", outcome.WebLane == "web");
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -139,7 +153,7 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"there's no production key to show ({outcome.Production})", outcome.Production.Contains("no key", StringComparison.Ordinal) && outcome.Production.Contains("production", StringComparison.Ordinal));
                     because.ItsTrue($"prod isn't a level ({outcome.Prod})", outcome.Prod.Contains("\"prod\" isn't one", StringComparison.Ordinal));
                     because.ItsTrue($"a level is required ({outcome.Blank})", outcome.Blank.StartsWith("Name the level", StringComparison.Ordinal));
-                    because.ItsTrue($"a dev key's handle finds nothing at test ({outcome.DevAsTest})", outcome.DevAsTest.Contains("no key", StringComparison.Ordinal));
+                    because.ItsTrue($"a dev key's handle is refused at test, as ending in another level ({outcome.DevAsTest})", outcome.DevAsTest.Contains("ends in dev, but the level is test", StringComparison.Ordinal));
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -156,9 +170,11 @@ namespace Bam.Tests.Unit
                     string longHandle = Catch(() => Keys(root, new string('m', 70)).Create("client", "dev", null, false));
                     string badHandle = Catch(() => Keys(root, "box").Create("client", "dev", "-client", false));
                     string neither = Catch(() => Keys(root, "box").Show(null, "dev", null));
+                    string otherLevel = Catch(() => Keys(root, "box").Create("client", "production", "client.box.dev", false));
+                    string ownLevel = Catch(() => Keys(root, "box").Create("client", "production", "client.box.production", false));
                     DeskKeyEntry client = Keys(root, "box").Create("client", "dev", "shared.box.dev", false);
                     string wrongLane = Catch(() => Keys(root, "box").Show("web", "dev", client.Handle));
-                    return new RefusalOutcome(upper, dotted, longHandle, badHandle, neither, wrongLane);
+                    return new RefusalOutcome(upper, dotted, longHandle, badHandle, neither, wrongLane, otherLevel, ownLevel);
                 })
                 .TheTest
                 .ShouldPass<RefusalOutcome>((because, outcome) =>
@@ -169,6 +185,8 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"a handle starts with a letter or digit ({outcome.BadHandle})", outcome.BadHandle.Contains("can't be a handle", StringComparison.Ordinal));
                     because.ItsTrue($"show needs a lane or a handle ({outcome.Neither})", outcome.Neither.StartsWith("Name the key", StringComparison.Ordinal));
                     because.ItsTrue($"show refuses another lane's key ({outcome.WrongLane})", outcome.WrongLane.Contains("made for the client lane, not web", StringComparison.Ordinal));
+                    because.ItsTrue($"a handle ending in another level is refused ({outcome.OtherLevel})", outcome.OtherLevel.Contains("ends in dev, but the level is production", StringComparison.Ordinal));
+                    because.ItsTrue($"a handle ending in its own level is fine ({outcome.OwnLevel})", outcome.OwnLevel == "made client.box.production");
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -217,6 +235,13 @@ namespace Bam.Tests.Unit
         {
             // 2048-bit RSA keeps the tests quick; the desk signs with the ECC key either way.
             return new DeskKeys(root, machine, output, info) { RsaKeyLength = RsaKeyLength._2048 };
+        }
+
+        // The public half of a saved key pair's PEM, through bam.encryption, so its fingerprint can be compared.
+        private static string PublicPem(string keyPairPem)
+        {
+            using EccPublicPrivateKeyPair pair = new EccPublicPrivateKeyPair(System.Text.Encoding.UTF8.GetBytes(keyPairPem));
+            return pair.PublicKeyPem;
         }
 
         private static ICommandBroker CreateCliBroker()
@@ -276,13 +301,13 @@ namespace Bam.Tests.Unit
 
         private sealed record MadeOutcome(DeskKeyEntry Made, DeskKeyEntry Shown, string Fields, string? PrintedFingerprint, string? Recomputed, string Info, bool AnythingPrivate, bool PrivateKept, bool PemHasCarriageReturn);
 
-        private sealed record ReplaceOutcome(string First, string Refused, string Kept, string Replaced, string ShownAfter);
+        private sealed record ReplaceOutcome(string First, string Refused, string Kept, string Replaced, string ShownAfter, int AsidePems, string? AsideFingerprint, string? AsideEntryFingerprint, string ReplaceInfo, string WebLane);
 
         private sealed record MachinesOutcome(DeskKeyEntry Alpha, DeskKeyEntry Beta, DeskKeyEntry AlphaShown, DeskKeyEntry BetaShown, string Named);
 
         private sealed record LevelsOutcome(DeskKeyEntry Dev, DeskKeyEntry Test, DeskKeyEntry DevShown, string Production, string Prod, string Blank, string DevAsTest, string DevInfo, string TestInfo, bool Apart);
 
-        private sealed record RefusalOutcome(string Upper, string Dotted, string LongHandle, string BadHandle, string Neither, string WrongLane);
+        private sealed record RefusalOutcome(string Upper, string Dotted, string LongHandle, string BadHandle, string Neither, string WrongLane, string OtherLevel, string OwnLevel);
 
         private sealed record DispatchOutcome(bool Created, bool Shown, bool Again, bool KeyMade);
     }

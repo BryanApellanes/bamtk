@@ -108,17 +108,18 @@ What's kept between runs, per server, is under `~/.bam/mcp`: the client id, the 
 Each session lane signs its requests to the owner desk (threeheadz-platform#16) with its own key: one per lane, machine and level (bamtk#557). The desk never registers a key over the internet. A session makes its key here, and release-ops adds the printed entry to that level's lanes file on the server.
 
 ```bash
-bam desk key create --lane=client --level=dev > client.dev.json
-bam desk key show --lane=client --level=dev
+bam desk key create --lane=client --level=dev
+bam desk key show --lane=client --level=dev > client.dev.json
 bam desk key show --level=dev --handle=client.vivobook.dev
 ```
 
 - `--level` is `dev`, `test` or `production`, spelled out. Every command prints the level it's using, and each level's keys sit in their own folder, `~/.bam/desk/keys/<level>/`, so a dev key can never sign for production.
 - The handle defaults to `<lane>.<machine>.<level>`, such as `client.vivobook.dev`. The machine name is lower-cased, and anything other than a letter, digit, `_` or `-` becomes `-`. Pass `--handle=<handle>` for another: 1 to 64 ASCII letters, digits, `.`, `_` or `-`, starting with a letter or digit. One lane can have keys on several machines, each under its own handle. The lanes file maps every handle to its lane.
 - A lane is up to 32 lower-case letters, digits or `-`, starting with a letter.
-- `create` refuses to replace a key the handle already has, and names its level and lane. `--replace` makes a new one; the old key keeps working until the lanes file has the new entry instead.
+- `create` refuses to replace a key the handle already has, and names its level and lane. `--replace` makes a new one. The old key pair and its entry are kept beside it with `.replaced-<UTC time>` added to their names, so a mistaken replace can be undone by renaming them back. From the moment you replace it, the lane signs with the new key, and the desk refuses it until that level's lanes file has the new entry. On production, changing that file is a release, so replace a production key only when you mean to.
+- A `--handle` that ends in another level's name (`client.box.dev` at `--level=production`) is refused, so a handle never reads as the wrong level in a lanes file.
 - `show` reads the public key and fingerprint from the saved key itself, so you can check them against a lanes file before adding an entry. Given `--lane`, it refuses a key made for another lane.
-- The entry goes to stdout, so `> file.json` captures just it. Everything else goes to stderr. The entry is one JSON object with only public values, fields in this order:
+- When a command succeeds, the entry goes to stdout and everything else to stderr, so `show ... > file.json` captures just the entry. A command that fails still prints its message on stdout (bam.console#17), so redirect `show`, not `create`. A refused `create` with `> file.json` would replace the file with the error. Check the exit code in a script. The entry is one JSON object with only public values, fields in this order:
 
 ```json
 {
@@ -130,7 +131,7 @@ bam desk key show --level=dev --handle=client.vivobook.dev
 }
 ```
 
-`publicKey` is the ECC key, the one bam.protocol's request proofs are signed with. `fingerprint` is `PublicKeyFingerprint.Of` of it: SHA-256 of its canonical DER SubjectPublicKeyInfo. The desk recomputes it and refuses an entry it doesn't match. The private halves never leave `~/.bam/desk/keys/<level>/`, and neither command prints or logs them. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Lanes on one machine run as the same user, so separate keys stop mistakes and let one lane be cut off, but don't stop a hostile session on that machine (see the design). Set `BAM_DESK_KEYS` to keep the keys somewhere else.
+`publicKey` is the ECC key, the one bam.protocol's request proofs are signed with. `fingerprint` is `PublicKeyFingerprint.Of` of it: SHA-256 of its canonical DER SubjectPublicKeyInfo. The desk recomputes it and refuses an entry it doesn't match. The private halves never leave `~/.bam/desk/keys/<level>/`, and neither command prints or logs them. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Lanes on one machine run as the same user, so separate keys stop mistakes and let one lane be cut off, but don't stop a hostile session on that machine (see the design). Set `BAM_DESK_KEYS` to keep the keys somewhere else. On Windows the folder inherits its parent's permissions, so keep it under your profile, never in a shared folder.
 
 The commands are named `key-create` and `key-show`. Typing them as two words works through bam.command's two-word commands (bam.command#19).
 
