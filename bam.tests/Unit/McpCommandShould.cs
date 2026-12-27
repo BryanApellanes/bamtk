@@ -446,7 +446,7 @@ namespace Bam.Tests.Unit
         {
             When.A<McpCommandScenario>("shows and opens the approval link once, waits through state-only rounds, and prints the result once (bamtk#560)", (scenario) =>
                 {
-                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 4 };
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 4, ApprovalLinkEveryRound = true };
                     StringWriter output = new StringWriter();
                     StandInBrowser browser = new StandInBrowser(server);
                     McpCommand command = SignedIn(server, browser, output);
@@ -460,7 +460,7 @@ namespace Bam.Tests.Unit
                 .TheTest
                 .ShouldPass<ApprovalOutcome>((because, outcome) =>
                 {
-                    because.ItsTrue($"the link is printed once ({outcome.Printed})", Count(outcome.Printed, "If no browser opens, go to: https://mcp.test/approvals/a-1") == 1);
+                    because.ItsTrue($"the link is printed once, though every round sent it ({outcome.Printed})", Count(outcome.Printed, "If no browser opens, go to: https://mcp.test/approvals/a-1") == 1);
                     because.ItsTrue($"and opened once ({string.Join(",", outcome.Opened)})", outcome.Opened.Count == 1 && outcome.Opened[0] == "https://mcp.test/approvals/a-1");
                     because.ItsTrue("the server's message prints without escape sequences or direction overrides", !outcome.Printed.Contains('\u001b') && !outcome.Printed.Contains('\u0007') && !outcome.Printed.Contains('\u202E') && outcome.Printed.Contains("Approve or deny: file_write", StringComparison.Ordinal));
                     because.ItsTrue($"every retry sent the state exactly as received", outcome.StateKept);

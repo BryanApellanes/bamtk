@@ -76,6 +76,9 @@ namespace Bam.Tests.TestClasses
         /// <summary>The ending: "ran" runs the tool, any other text is the refusal the server answers with.</summary>
         internal string ApprovalEnding { get; set; } = "ran";
 
+        /// <summary>Sends the link again with every state-only round, to show the client shows it once.</summary>
+        internal bool ApprovalLinkEveryRound { get; set; }
+
         /// <summary>How long a state-only round is held.</summary>
         internal TimeSpan ApprovalHold { get; set; } = TimeSpan.Zero;
 
@@ -325,8 +328,13 @@ namespace Bam.Tests.TestClasses
             }
 
             string? state = parameters["requestState"]?.GetValue<string>();
-            if (state is null)
+            if (state is null || (ApprovalLinkEveryRound && state == ApprovalState && _approvalWaits < ApprovalStateOnlyRounds))
             {
+                if (state is not null)
+                {
+                    Interlocked.Increment(ref _approvalWaits);
+                }
+
                 JsonObject first = new JsonObject { ["requestState"] = ApprovalState, ["resultType"] = "input_required" };
                 if (!ApprovalProduction)
                 {
