@@ -1,0 +1,180 @@
+name: nuget-publish
+
+# Publishes the bam-toolkit .NET tool to nuget.org (bamtk#274, part of bamtk#272). Adapted from bam.base's nuget.yml
+# (bam.base#81).
+#
+# A tag bam-toolkit-v<version> on bamtk runs three jobs:
+# - check: refuses the tag unless it's on bamtk, <version> equals <Version> in bam/bam.csproj (the package's only
+#   version source), and bam/CHANGELOG.md has a "## <version>" section.
+# - test: tool-install.yml through workflow_call. It builds -c Release with ContinuousIntegrationBuild, packs with
+#   --no-build, installs the package into an empty tool path from a feed holding only that package, runs it, and
+#   outputs the SHA-256 of the .nupkg and .snupkg it installed. Called from here it runs on GitHub-hosted ubuntu-latest,
+#   never on a runner that also runs pull-request jobs. It holds a read-only token and no secrets.
+# - publish: once the owner approves the run in the nuget environment, restores the hand-off from the Actions cache
+#   (per repository, not the account's artifact storage; bam.sites#129), refuses any file whose digest isn't the one
+#   test output, and pushes exactly those files. publish builds nothing: no restore and no MSBuild run in the job that
+#   can get a nuget.org key. Only the pinned checkout, cache and login actions run there, and the cache's tar extraction
+#   is trusted for the hand-off directory alone, so keep its path exactly that.
+#
+# The push uses nuget.org trusted publishing: the job trades GitHub's OIDC token for a short-lived API key, so no key is
+# stored anywhere. nuget.org issues one only for the owner's policy, which names this repository, this workflow file
+# (nuget-publish.yml) and the nuget environment, for the package bam-toolkit. Renaming this file or the environment
+# breaks publishing. No author signature: the package relies on nuget.org's repository signature (owner, 2026-12-17).
+#
+# A failed publish can be re-run on its own: the restore falls back to this run's earlier attempt, and the digest check
+# still applies. The cache entry is evicted after 7 days without access, so an approval later than that misses it;
+# re-run all jobs then (test packs the same tag again and outputs new digests).
+#
+# Run by hand (workflow_dispatch), or on a pull request that touches the release path, only check and test run: a dry
+# run that publishes nothing.
+
+on:
+  push:
+    tags: [ "bam-toolkit-v*" ]
+  pull_request:
+    branches: [ bamtk ]
+    paths:
+      - ".github/workflows/nuget-publish.yml"
+      - ".github/workflows/tool-install.yml"
+      - "bam/bam.csproj"
+      - "bam/CHANGELOG.md"
+      - "bam/scripts/test-tool-install.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nuget-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  check:
+    # Reads files and git history only: no build, no secrets, a read-only token.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse a tag that isn't on bamtk
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/bamtk || { echo "::error::$GITHUB_REF_NAME points at a commit that isn't on bamtk."; exit 1; }
+
+      - name: Refuse a version without a changelog section, or a tag that doesn't match it
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          project=bam/bam.csproj
+          changelog=bam/CHANGELOG.md
+          v=$(tr -d '\r' < "$project" | sed -n 's#.*<Version>\([^<]*\)</Version>.*#\1#p' | head -1)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::<Version> '$v' in $project isn't semver"; exit 1; }
+          if tr -d '\r' < "$project" | grep -q '<PackageVersion>'; then
+            echo "::error::$project sets <PackageVersion>; <Version> is the only version source"
+            exit 1
+          fi
+          # The section heading is "## <version>", optionally followed by a space and more text (a date).
+          heading="^## ${v//./\\.}( .*)?\$"
+          tr -d '\r' < "$changelog" | grep -qE -- "$heading" || { echo "::error::$changelog has no '## $v' section"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            tagged="${GITHUB_REF_NAME#bam-toolkit-v}"
+            [ "bam-toolkit-v$tagged" = "$GITHUB_REF_NAME" ] || { echo "::error::$GITHUB_REF_NAME isn't a bam-toolkit-v<version> tag"; exit 1; }
+            [ "$tagged" = "$v" ] || { echo "::error::the tag says $tagged but $project's <Version> is $v: tag bam-toolkit-v$v, or bump <Version> and the changelog first"; exit 1; }
+          fi
+          echo "bam-toolkit $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  test:
+    # Builds, packs, installs and runs the tool, and hands the package it installed to publish (see tool-install.yml).
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tool-install.yml
+
+  publish:
+    # Tag pushes only, never a dispatch or a pull request, after check and test pass. The nuget environment accepts
+    # release tags only, and the owner approves each run.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/bam-toolkit-v')
+    needs: [ check, test ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: nuget
+    permissions:
+      contents: read
+      # For the OIDC token nuget.org trades for a short-lived key. Only this job has it.
+      id-token: write
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse a tag that isn't on bamtk
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/bamtk || { echo "::error::$GITHUB_REF_NAME points at a commit that isn't on bamtk."; exit 1; }
+
+      - name: Take the package test installed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/handoff
+          key: bam-toolkit-package-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bam-toolkit-package-${{ github.run_id }}-
+          fail-on-cache-miss: true
+
+      - name: Refuse anything but that package
+        shell: bash
+        env:
+          CHECKED_VERSION: ${{ needs.check.outputs.version }}
+          TESTED_VERSION: ${{ needs.test.outputs.version }}
+          NUPKG_SHA256: ${{ needs.test.outputs.nupkg-sha256 }}
+          SNUPKG_SHA256: ${{ needs.test.outputs.snupkg-sha256 }}
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#bam-toolkit-v}"
+          [ "$v" = "$CHECKED_VERSION" ] || { echo "::error::the tag says $v but check read $CHECKED_VERSION"; exit 1; }
+          [ "$v" = "$TESTED_VERSION" ] || { echo "::error::the tag says $v but test installed $TESTED_VERSION"; exit 1; }
+          handoff="$RUNNER_TEMP/handoff"
+          [ "$(ls "$handoff" | sort | tr '\n' ' ')" = "bam-toolkit.$v.nupkg bam-toolkit.$v.snupkg " ] || { echo "::error::the hand-off holds: $(ls "$handoff")"; exit 1; }
+          verify() {
+            [[ "$2" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::test's sha256 for $1 '$2' isn't 64 hex digits"; exit 1; }
+            sha=$(sha256sum < "$handoff/$1" | cut -d' ' -f1)
+            [ "$sha" = "$2" ] || { echo "::error::$1 has sha256 $sha, not the $2 test installed"; exit 1; }
+            echo "$1 sha256 $sha"
+          }
+          verify "bam-toolkit.$v.nupkg" "$NUPKG_SHA256"
+          verify "bam-toolkit.$v.snupkg" "$SNUPKG_SHA256"
+          echo "PACKAGE=$handoff/bam-toolkit.$v.nupkg" >> "$GITHUB_ENV"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Get a short-lived nuget.org key
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: bryanapellanes
+
+      - name: Push to nuget.org
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          # The runner's own .NET is enough to push; nothing is built here. The .snupkg beside the .nupkg is pushed
+          # with it.
+          dotnet nuget push "$PACKAGE" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          echo "Pushed bam-toolkit $VERSION: https://www.nuget.org/packages/bam-toolkit/$VERSION"

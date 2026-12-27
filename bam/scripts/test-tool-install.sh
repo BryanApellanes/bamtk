@@ -5,14 +5,35 @@
 # The feed, the tool path and the files commands write are in a scratch directory. The build itself goes to the
 # projects' own bin/ and obj/ folders, as every bamtk build does (bamtk#330).
 #
-# Usage: bash bam/scripts/test-tool-install.sh [--keep]
-#   --keep  leave the scratch directory in place and print its path.
+# The build sets ContinuousIntegrationBuild, so the package's assemblies and .pdb files hold no build-machine paths
+# (bamtk#274): this is the package nuget-publish.yml publishes.
+#
+# Usage: bash bam/scripts/test-tool-install.sh [--keep] [--package-out <dir>]
+#   --keep               leave the scratch directory in place and print its path.
+#   --package-out <dir>  once every check passes, copy the package that was installed (and its .snupkg) into <dir>,
+#                        which must be empty or not exist yet. nuget-publish.yml publishes exactly these files.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="$SCRIPT_DIR/../bam.csproj"
 KEEP=0
-[ "${1:-}" = "--keep" ] && KEEP=1
+PACKAGE_OUT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --keep) KEEP=1 ;;
+        --package-out)
+            [ $# -ge 2 ] || { echo "--package-out needs a directory" >&2; exit 2; }
+            PACKAGE_OUT="$2"
+            shift
+            ;;
+        *) echo "unknown argument: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+if [ -n "$PACKAGE_OUT" ] && [ -e "$PACKAGE_OUT" ] && [ -n "$(ls -A "$PACKAGE_OUT")" ]; then
+    echo "--package-out $PACKAGE_OUT isn't empty" >&2
+    exit 2
+fi
 
 WORK="$(mktemp -d)"
 cleanup() {
@@ -42,8 +63,9 @@ fail() {
 echo "== build"
 # bam.csproj sets GeneratePackageOnBuild, and with that set `dotnet pack` doesn't build: it packs whatever is already
 # in obj/ and the submodules' output. Build first so the package holds this checkout's code, and a clean checkout
-# (a CI runner) has something to pack.
-dotnet build "$(native "$PROJECT")" -c Release --nologo -v quiet
+# (a CI runner) has something to pack. ContinuousIntegrationBuild is a global property, so it reaches every referenced
+# project too.
+dotnet build "$(native "$PROJECT")" -c Release -p:ContinuousIntegrationBuild=true --nologo -v quiet
 
 echo "== pack"
 dotnet pack "$(native "$PROJECT")" -c Release --no-build -o "$(native "$FEED")" --nologo -v quiet
@@ -52,6 +74,21 @@ PACKAGE="$(ls "$FEED" | grep -E '^bam-toolkit\.[0-9].*\.nupkg$' | head -1 || tru
 VERSION="${PACKAGE#bam-toolkit.}"
 VERSION="${VERSION%.nupkg}"
 echo "packed $PACKAGE"
+
+echo "== the package holds no build-machine paths"
+# Each assembly names its .pdb; without ContinuousIntegrationBuild that name is the absolute path under the checkout.
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+UNPACKED="$WORK/unpacked"
+mkdir -p "$UNPACKED"
+if [ -x /c/Windows/System32/tar.exe ]; then
+    /c/Windows/System32/tar.exe -xf "$(native "$FEED/$PACKAGE")" -C "$(native "$UNPACKED")"
+else
+    unzip -q "$FEED/$PACKAGE" -d "$UNPACKED"
+fi
+for form in "$ROOT" "$(native "$ROOT")" "$(native "$ROOT" | tr '\\' /)"; do
+    LEAKS="$(grep -r -l -a -F -- "$form" "$UNPACKED" || true)"
+    [ -z "$LEAKS" ] || fail "the package holds the checkout path $form in:"$'\n'"$LEAKS"
+done
 
 echo "== install into an empty tool path"
 # The feed is the only source, so nothing can come from nuget.org.
@@ -88,6 +125,14 @@ run_bam generate service-client-init >/dev/null || fail "bam generate service-cl
 echo "== an unknown command exits non-zero"
 if run_bam no-such-command >/dev/null 2>&1; then
     fail "bam no-such-command exited 0"
+fi
+
+if [ -n "$PACKAGE_OUT" ]; then
+    SYMBOLS="bam-toolkit.$VERSION.snupkg"
+    [ -f "$FEED/$SYMBOLS" ] || fail "no $SYMBOLS beside $PACKAGE in $FEED: $(ls "$FEED")"
+    mkdir -p "$PACKAGE_OUT"
+    cp "$FEED/$PACKAGE" "$FEED/$SYMBOLS" "$PACKAGE_OUT/"
+    echo "copied $PACKAGE and $SYMBOLS to $PACKAGE_OUT"
 fi
 
 echo "PASS: bam-toolkit $VERSION installs from an empty tool path and runs"
