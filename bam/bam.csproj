@@ -15,7 +15,7 @@
     <Authors>Bryan Apellanes</Authors>
     <Company>Three Headz</Company>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <!-- Off, so a plain build doesn't pack: build -c Release, then dotnet pack --no-build (bamtk#274). -->
+    <!-- Off, so a plain build doesn't pack: build -c Release, then pack with no-build (bamtk#274). -->
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <Description>The Bam toolkit command line: generate service clients and decorators, and run the toolkit's other tools, with one install.</Description>
     <PackageProjectUrl>https://bam-toolkit.sh</PackageProjectUrl>
