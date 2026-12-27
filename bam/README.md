@@ -52,4 +52,8 @@ signs you in to an MCP server and lists its tools.
 - [Changes](https://github.com/BryanApellanes/bamtk/blob/bamtk/bam/CHANGELOG.md).
 - [How the CLI works](https://github.com/BryanApellanes/bamtk/blob/bamtk/bam/INTERNALS.md), for contributors.
 
-Licensed under the GNU General Public License v3.
+## License
+
+Copyright (C) 2015-2026 Bryan Apellanes
+
+bam-toolkit is licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The license adds a permission under GPL section 7 for the database drivers it names: Microsoft.Data.SqlClient and Microsoft.Data.SqlClient.SNI.runtime, Npgsql, System.Data.SQLite, MySql.Data, Oracle.ManagedDataAccess.Core, and FirebirdSql.Data.FirebirdClient. See [LICENSE](https://github.com/BryanApellanes/bamtk/blob/bamtk/LICENSE) for the full terms; the LICENSE file is also in the package.

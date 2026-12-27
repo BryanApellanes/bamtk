@@ -25,9 +25,9 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <!-- TODO bamtk#274: replace with <PackageLicenseExpression>, GPL-3.0-only or GPL-3.0-or-later; the owner chooses on
-         the first-publish card. -->
+    <!-- A license file, not an expression: LICENSE's custom GPL-3.0 section 7 permission has no SPDX id (bamtk#274). -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <Copyright>Copyright (C) 2015-2026 Bryan Apellanes</Copyright>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>bam;cli;codegen;dotnet-tool</PackageTags>
     <IntermediatePackDir>$(MSBuildProjectDirectory)/obj/pack/$(Configuration)/$(MSBuildThisFileName)/</IntermediatePackDir>
