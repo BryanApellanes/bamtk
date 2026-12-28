@@ -193,7 +193,7 @@ namespace Bam.Desk
 
         private async Task MarkCheckedAsync()
         {
-            DeskReply reply = await Commands.Api.SendAsync(HttpMethod.Post, "checked", DeskJson.Bytes(new CheckedBody())).ConfigureAwait(false);
+            DeskReply reply = await Commands.Api.SendAsync(HttpMethod.Post, "checked", null).ConfigureAwait(false);
             if (reply.Outcome != DeskOutcome.Saved)
             {
                 Commands.Info.WriteLine($"Couldn't tell the desk the assistant checked: {DeskLaneCommands.Why(reply)}.");

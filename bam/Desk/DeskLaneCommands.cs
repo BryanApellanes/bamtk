@@ -17,6 +17,9 @@ namespace Bam.Desk
         /// <summary>The cursor name of <see cref="InboxAsync"/>.</summary>
         public const string InboxRead = "inbox";
 
+        /// <summary>The record lists <c>GET mine</c> carries, in the order they're printed; <c>board</c> follows them.</summary>
+        public static readonly IReadOnlyList<string> MineKinds = new[] { "status", "reminders", "guides", "questions" };
+
         /// <summary>Makes the commands.</summary>
         /// <param name="api">The signed client.</param>
         /// <param name="place">Where this level's cursors are kept.</param>
@@ -52,7 +55,10 @@ namespace Bam.Desk
             Info.WriteLine($"Level: {Place.Level}. Lane: {Api.Signer.Lane} (key {Api.Signer.Handle}). Desk: {Api.Host.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)}.");
         }
 
-        /// <summary><c>GET mine</c>: the lane's own records with their versions. The assistant may name another lane.</summary>
+        /// <summary>
+        /// <c>GET mine</c>: the lane's own records with their versions, as <c>{epoch, revision, lane, status, reminders,
+        /// guides, questions, board}</c>. The assistant may name another lane.
+        /// </summary>
         /// <param name="forLane">The lane to list, for the assistant; null for the key's own.</param>
         /// <returns>The reply's text.</returns>
         public async Task<string> MineAsync(string? forLane)
@@ -66,22 +72,21 @@ namespace Bam.Desk
                 throw new DeskRefusedException(DeskOutcome.Failed, "The desk's mine reply wasn't the JSON expected.");
             }
 
-            foreach (KeyValuePair<string, JsonNode?> kind in records)
+            Output.WriteLine($"Lane {DeskText.Line(Field(records, "lane") ?? Api.Signer.Lane)} at {DeskText.Line(Field(records, "epoch") ?? "?")}.{DeskText.Line(Field(records, "revision") ?? "?")}");
+            foreach (string kind in MineKinds)
             {
-                if (kind.Value is not JsonArray items)
-                {
-                    continue;
-                }
-
-                Output.WriteLine($"{DeskText.Line(kind.Key)}: {items.Count}");
+                JsonArray items = records[kind] as JsonArray ?? new JsonArray();
+                Output.WriteLine($"{kind}: {items.Count}");
                 foreach (JsonNode? item in items)
                 {
-                    string id = Field(item, "id") ?? Field(item, "lane") ?? "?";
-                    string version = Field(item, "version") ?? "?";
-                    string title = Field(item, "title") ?? Field(item, "text") ?? Field(item, "now") ?? string.Empty;
-                    Output.WriteLine($"  {DeskText.Line(id)}  version {DeskText.Line(version)}  {DeskText.Line(title)}");
+                    Output.WriteLine($"  {DeskText.Line(Field(item, "id") ?? "?")}  version {DeskText.Line(Field(item, "version") ?? "?")}  {DeskText.Line(Field(item, "title") ?? string.Empty)}");
                 }
             }
+
+            // The lane's page has no title: what it's doing stands in for one.
+            Output.WriteLine(records["board"] is JsonObject board
+                ? $"board: version {DeskText.Line(Field(board, "version") ?? "?")}  {DeskText.Line(Field(board, "now") ?? string.Empty)}"
+                : "board: none");
 
             return reply.Body;
         }
@@ -92,7 +97,28 @@ namespace Bam.Desk
         /// <param name="body">The body, carrying the version last read.</param>
         /// <returns>The version the desk saved.</returns>
         /// <exception cref="DeskRefusedException">The desk didn't save it: stale, closed, forbidden, unknown and the rest.</exception>
-        public async Task<long> WriteAsync(HttpMethod method, string route, byte[] body)
+        public Task<long> WriteAsync(HttpMethod method, string route, byte[] body)
+        {
+            ArgumentNullException.ThrowIfNull(body);
+            return SendWriteAsync(method, route, body);
+        }
+
+        /// <summary>
+        /// Removes a record: <c>DELETE &lt;kind&gt;/&lt;id&gt;?version=N</c>, the version in the query and no body, because
+        /// proxies drop a DELETE's body. Fails unless the desk removed it.
+        /// </summary>
+        /// <param name="kind">The route's first part: <c>status</c>, <c>reminders</c>, <c>guides</c> or <c>summary</c>.</param>
+        /// <param name="id">The record's id.</param>
+        /// <param name="version">The version last read.</param>
+        /// <returns>The version the desk gave the removal.</returns>
+        /// <exception cref="DeskRefusedException">The desk didn't remove it.</exception>
+        public Task<long> RemoveAsync(string kind, string id, long version)
+        {
+            string route = DeskIds.Require(kind, "The kind") + "/" + DeskIds.Require(id, "--id") + "?version=" + DeskArguments.Version(version).ToString(CultureInfo.InvariantCulture);
+            return SendWriteAsync(HttpMethod.Delete, route, null);
+        }
+
+        private async Task<long> SendWriteAsync(HttpMethod method, string route, byte[]? body)
         {
             DeskReply reply = await Api.SendAsync(method, route, body).ConfigureAwait(false);
             Require(reply, route);

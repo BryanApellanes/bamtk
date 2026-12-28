@@ -63,7 +63,7 @@ namespace Bam.Desk
     /// <param name="Body">The script, for reading only.</param>
     public sealed record CardScriptData(string Host, string Shell, string About, string Expect, string? Body);
 
-    /// <summary>A body that carries only the version the writer last read: remove, withdraw, picked up.</summary>
+    /// <summary>A body that carries only the version the writer last read: withdraw and picked up. A DELETE sends its version in the query instead.</summary>
     /// <param name="Version">0 to create, else the version last read.</param>
     public sealed record VersionBody(long Version);
 
@@ -109,9 +109,6 @@ namespace Bam.Desk
     /// <param name="Version">The version last read.</param>
     /// <param name="State"><c>seen</c> or <c>done</c>.</param>
     public sealed record StateBody(long Version, string State);
-
-    /// <summary>The body of <c>POST checked</c>: nothing, the desk's clock sets the time.</summary>
-    public sealed record CheckedBody();
 
     /// <summary>A write's reply: <c>200 {version}</c>, or <c>409 {error, version}</c>, or another refusal's <c>{error}</c>.</summary>
     /// <param name="Version">The new version, or the current one on a 409.</param>

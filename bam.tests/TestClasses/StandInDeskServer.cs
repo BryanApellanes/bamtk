@@ -60,6 +60,9 @@ namespace Bam.Tests.TestClasses
 
         internal int Checked { get; private set; }
 
+        /// <summary>DELETE requests that carried a body, which a proxy would have dropped.</summary>
+        internal int DeleteBodies { get; private set; }
+
         internal List<Answered> Answers { get; } = new List<Answered>();
 
         internal List<Note> Notes { get; } = new List<Note>();
@@ -157,7 +160,7 @@ namespace Bam.Tests.TestClasses
                 "inbox" => key.IsAssistant ? NotesSince(parameters) : Forbidden(),
                 "events" => Stream(request, parameters),
                 "checked" => Check(key),
-                _ => Write(request.Method, route, key, body),
+                _ => Write(request.Method, route, key, body, parameters),
             };
         }
 
@@ -226,10 +229,17 @@ namespace Bam.Tests.TestClasses
             return handle;
         }
 
-        private HttpResponseMessage Write(HttpMethod method, string route, LaneKey key, byte[] body)
+        private HttpResponseMessage Write(HttpMethod method, string route, LaneKey key, byte[] body, Dictionary<string, string> parameters)
         {
             JsonObject? json = body.Length == 0 ? null : JsonNode.Parse(body) as JsonObject;
             long version = json?["version"]?.GetValue<long>() ?? -1;
+            if (method == HttpMethod.Delete)
+            {
+                // A DELETE carries its version in the query, and has no body: proxies drop a DELETE's body.
+                DeleteBodies += body.Length > 0 ? 1 : 0;
+                version = parameters.TryGetValue("version", out string? given) && long.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out long parsed) ? parsed : -1;
+            }
+
             string[] parts = route.Split('/');
             if (parts.Length == 3 && parts[0] == "questions")
             {
@@ -347,11 +357,12 @@ namespace Bam.Tests.TestClasses
 
         private HttpResponseMessage Mine(LaneKey key, Dictionary<string, string> parameters)
         {
+            // {epoch, revision, lane, status, reminders, guides, questions, board}, as backend-svc gave it for bam.sites#236.
             string lane = parameters.TryGetValue("lane", out string? named) && key.IsAssistant ? named : key.Lane;
-            JsonObject mine = new JsonObject();
-            foreach (IGrouping<string, KeyValuePair<string, StoredRecord>> kind in _records.Where(pair => pair.Value.Lane == lane).GroupBy(pair => pair.Key.Split('/')[0]))
+            JsonObject mine = new JsonObject { ["epoch"] = Epoch, ["revision"] = Revision(), ["lane"] = lane };
+            foreach (string kind in new[] { "status", "reminders", "guides", "questions" })
             {
-                mine[kind.Key] = new JsonArray(kind.Select(pair => (JsonNode)new JsonObject
+                mine[kind] = new JsonArray(_records.Where(pair => pair.Value.Lane == lane && pair.Key.StartsWith(kind + "/", StringComparison.Ordinal)).Select(pair => (JsonNode)new JsonObject
                 {
                     ["id"] = pair.Key.Split('/')[1],
                     ["version"] = pair.Value.Version,
@@ -359,6 +370,9 @@ namespace Bam.Tests.TestClasses
                 }).ToArray());
             }
 
+            mine["board"] = _records.TryGetValue("lane/" + lane, out StoredRecord? board)
+                ? new JsonObject { ["lane"] = lane, ["version"] = board.Version, ["now"] = JsonNode.Parse(board.Json)?["now"]?.GetValue<string>() }
+                : null;
             return Reply(HttpStatusCode.OK, mine);
         }
 
@@ -418,7 +432,7 @@ namespace Bam.Tests.TestClasses
             }
 
             Checked++;
-            return Saved(0);
+            return Reply(HttpStatusCode.OK, new JsonObject { ["checkedAt"] = DateTimeOffset.UtcNow.ToString("O") });
         }
 
         private long Since(Dictionary<string, string> parameters)

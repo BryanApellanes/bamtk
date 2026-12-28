@@ -98,17 +98,18 @@ namespace Bam.Tests.Unit
                     WriteFailure stale = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(0)));
                     long second = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(1)));
                     WriteFailure forbidden = web.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", DeskJson.Bytes(new StatusBody(2, "web", "done", 0, "Mine now", null, null, null, Array.Empty<DeskLinkData>(), null, Array.Empty<string>()))));
-                    WriteFailure unknown = client.Fail(commands => commands.WriteAsync(HttpMethod.Delete, "status/nope", DeskJson.Bytes(new VersionBody(1))));
+                    WriteFailure unknown = client.Fail(commands => commands.RemoveAsync("status", "nope", 1));
                     client.Server.PutQuestion("q1", "client", 3, true);
                     WriteFailure closed = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "questions/q1/withdraw", DeskJson.Bytes(new VersionBody(3))));
                     client.Server.NextStatus = HttpStatusCode.RequestEntityTooLarge;
                     WriteFailure tooLarge = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s2", Status(0)));
                     client.Server.NextStatus = HttpStatusCode.TooManyRequests;
                     WriteFailure limited = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s2", Status(0)));
-                    long removed = client.Run(commands => commands.WriteAsync(HttpMethod.Delete, "status/s1", DeskJson.Bytes(new VersionBody(2))));
+                    long removed = client.Run(commands => commands.RemoveAsync("status", "s1", 2));
                     client.Server.Remove(client.Handle);
                     WriteFailure refusedKey = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s3", Status(0)));
-                    return new WriteOutcomes(first, stale, second, forbidden, unknown, closed, tooLarge, limited, removed, refusedKey, client.Server.Records.ContainsKey("status/s1"));
+                    string removeTarget = client.Server.Requests.Last(request => request.Method == "DELETE").Target;
+                    return new WriteOutcomes(first, stale, second, forbidden, unknown, closed, tooLarge, limited, removed, refusedKey, client.Server.Records.ContainsKey("status/s1"), removeTarget, client.Server.DeleteBodies);
                 })
                 .TheTest
                 .ShouldPass<WriteOutcomes>((because, outcome) =>
@@ -122,7 +123,35 @@ namespace Bam.Tests.Unit
                     because.ItsTrue("413 is too large", outcome.TooLarge.Outcome == DeskOutcome.TooLarge);
                     because.ItsTrue($"429 is rate limited, with its Retry-After ({outcome.Limited.Message})", outcome.Limited.Outcome == DeskOutcome.RateLimited && outcome.Limited.Message.Contains("7 seconds", StringComparison.Ordinal));
                     because.ItsTrue("remove at the version read works, and the record is gone", outcome.Removed > 0 && !outcome.StillThere);
+                    because.ItsTrue($"a remove sends its version in the query and no body ({outcome.RemoveTarget}, {outcome.DeleteBodies} bodies)", outcome.RemoveTarget == "/desk/api/status/s1?version=2" && outcome.DeleteBodies == 0);
                     because.ItsTrue($"a key no longer in the lanes file is refused ({outcome.RefusedKey.Message})", outcome.RefusedKey.Outcome == DeskOutcome.InvalidProof);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void ListTheLanesOwnRecordsAndKeepCheckedForTheAssistant()
+        {
+            When.A<DeskScenario>("lists mine as {epoch, revision, lane, status, reminders, guides, questions, board} with each record's version, and POST checked is refused for a lane but saved for the assistant", (scenario) =>
+                {
+                    using DeskWorld client = new DeskWorld("client");
+                    using DeskWorld assistant = client.Another("assistant");
+                    client.Run(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(0)));
+                    client.Run(commands => commands.WriteAsync(HttpMethod.Post, "lane", DeskJson.Bytes(new LaneBody(0, "client", "the bam CLI", "building bam desk", Array.Empty<string>(), null))));
+                    client.Run(commands => commands.MineAsync(null));
+                    DeskReply laneChecked = client.Run(commands => commands.Api.SendAsync(HttpMethod.Post, "checked", null));
+                    DeskReply assistantChecked = assistant.Run(commands => commands.Api.SendAsync(HttpMethod.Post, "checked", null));
+                    return new MineOutcome(client.Output.ToString(), laneChecked.Outcome, assistantChecked.Outcome, assistantChecked.Body);
+                })
+                .TheTest
+                .ShouldPass<MineOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"mine lists the status item with its version and title ({outcome.Printed})", outcome.Printed.Contains("s1  version 1  Building", StringComparison.Ordinal));
+                    because.ItsTrue("mine lists every kind, empty ones included", outcome.Printed.Contains("reminders: 0", StringComparison.Ordinal) && outcome.Printed.Contains("guides: 0", StringComparison.Ordinal) && outcome.Printed.Contains("questions: 0", StringComparison.Ordinal));
+                    because.ItsTrue("the board is shown by what the lane is doing", outcome.Printed.Contains("board: version 1  building bam desk", StringComparison.Ordinal));
+                    because.ItsTrue("a lane's POST checked is forbidden", outcome.LaneChecked == DeskOutcome.Forbidden);
+                    because.ItsTrue($"the assistant's is saved, with checkedAt ({outcome.AssistantBody})", outcome.AssistantChecked == DeskOutcome.Saved && outcome.AssistantBody.Contains("checkedAt", StringComparison.Ordinal));
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -454,7 +483,9 @@ namespace Bam.Tests.Unit
 
         private sealed record RefusalOutcome(HttpStatusCode Missing, HttpStatusCode Version1, HttpStatusCode OtherHost, HttpStatusCode First, HttpStatusCode Repeated, HttpStatusCode Enroll);
 
-        private sealed record WriteOutcomes(long First, WriteFailure Stale, long Second, WriteFailure Forbidden, WriteFailure Unknown, WriteFailure Closed, WriteFailure TooLarge, WriteFailure Limited, long Removed, WriteFailure RefusedKey, bool StillThere);
+        private sealed record WriteOutcomes(long First, WriteFailure Stale, long Second, WriteFailure Forbidden, WriteFailure Unknown, WriteFailure Closed, WriteFailure TooLarge, WriteFailure Limited, long Removed, WriteFailure RefusedKey, bool StillThere, string RemoveTarget, int DeleteBodies);
+
+        private sealed record MineOutcome(string Printed, DeskOutcome LaneChecked, DeskOutcome AssistantChecked, string AssistantBody);
 
         private sealed record AnswersOutcome(int Read, int Blocks, bool EveryItem, bool SaysNotAGo, List<string> ClientMarked, List<string> AssistantMarked);
 

@@ -336,7 +336,7 @@ namespace Bam.Desk
 
         private static void Remove(string level, string? lane, string? handle, string? host, string kind, string id, long version)
         {
-            WithLane(level, lane, handle, host, commands => commands.WriteAsync(HttpMethod.Delete, Route(kind, id), DeskJson.Bytes(new VersionBody(DeskArguments.Version(version)))));
+            WithLane(level, lane, handle, host, commands => commands.RemoveAsync(kind, id, version));
         }
 
         private static string Route(string kind, string id)
