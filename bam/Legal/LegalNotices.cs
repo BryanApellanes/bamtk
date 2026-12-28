@@ -1,0 +1,192 @@
+using System.Reflection;
+using System.Text;
+
+namespace Bam.Legal
+{
+    /// <summary>
+    /// The legal notices GPL section 5(d) asks an interactive program to show (bamtk#580): <c>bam --version</c> prints the
+    /// version, the copyright line and the no-warranty notice; <c>bam license</c> prints the shipped LICENSE and
+    /// <c>bam license --third-party</c> the shipped third-party notices, byte for byte. Nothing is compiled in: a missing
+    /// file is reported by name, with exit code 1.
+    /// </summary>
+    public sealed class LegalNotices
+    {
+        /// <summary>The option that prints the version and notices.</summary>
+        public const string VersionOption = "--version";
+
+        /// <summary>The command that prints the license.</summary>
+        public const string LicenseCommand = "license";
+
+        /// <summary>The <c>license</c> option that prints the third-party notices instead.</summary>
+        public const string ThirdPartyOption = "--third-party";
+
+        /// <summary>The copyright holder and years, as the LICENSE states them.</summary>
+        public const string Copyright = "Copyright (C) 2015-2026 Bryan Apellanes";
+
+        /// <summary>
+        /// The GPL's own notice for an interactive program (the end of GPL-3.0's "How to Apply These Terms"), with its
+        /// <c>show w</c> and <c>show c</c> replaced by the command that shows the license.
+        /// </summary>
+        public static readonly string[] NoWarrantyLines = new string[]
+        {
+            "This program comes with ABSOLUTELY NO WARRANTY; for details type `bam license'.",
+            "This is free software, and you are welcome to redistribute it",
+            "under certain conditions; type `bam license' for details."
+        };
+
+        /// <summary>The usage <c>bam license --help</c> prints.</summary>
+        public static readonly string Usage = string.Join(Environment.NewLine, new string[]
+        {
+            "Usage: bam license [--third-party]",
+            "",
+            "  bam license                 Print the license (LICENSE) shipped with bam-toolkit.",
+            "  bam license --third-party   Print the notices for the third-party libraries it ships ("
+                + LegalNoticeFiles.ThirdPartyNotices + ")."
+        }) + Environment.NewLine;
+
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+
+        private readonly string _version;
+        private readonly IShippedFileLocator _locator;
+        private readonly Stream _output;
+        private readonly TextWriter _error;
+
+        /// <summary>
+        /// Makes the notices.
+        /// </summary>
+        /// <param name="version">The package version, for example <c>2.0.0</c>.</param>
+        /// <param name="locator">Finds the shipped files.</param>
+        /// <param name="output">Where the notices and files go; files are copied to it unchanged.</param>
+        /// <param name="error">Where a missing file or a wrong argument is reported.</param>
+        public LegalNotices(string version, IShippedFileLocator locator, Stream output, TextWriter error)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(version);
+            ArgumentNullException.ThrowIfNull(locator);
+            ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(error);
+            _version = version;
+            _locator = locator;
+            _output = output;
+            _error = error;
+        }
+
+        /// <summary>
+        /// Gets the running tool's version: its informational version (the package version), else its assembly version.
+        /// </summary>
+        /// <returns>The version.</returns>
+        public static string GetToolVersion()
+        {
+            Assembly assembly = typeof(LegalNotices).Assembly;
+            string? informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(informational))
+            {
+                return informational;
+            }
+
+            return assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        }
+
+        /// <summary>
+        /// Gets the text <c>bam --version</c> prints: the version and copyright line, then the no-warranty notice.
+        /// </summary>
+        /// <returns>The text, ending with a new line.</returns>
+        public string VersionText()
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine($"bam-toolkit {_version}, {Copyright}");
+            foreach (string line in NoWarrantyLines)
+            {
+                text.AppendLine(line);
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// Runs <c>bam --version</c> or <c>bam license [--third-party]</c>; any other arguments are left to the rest of the CLI.
+        /// </summary>
+        /// <param name="arguments">The command-line arguments.</param>
+        /// <returns>The exit code, or null when the arguments aren't a legal-notice command.</returns>
+        public int? Run(string[]? arguments)
+        {
+            string[] args = arguments ?? new string[] { };
+            if (args.Length == 0)
+            {
+                return null;
+            }
+
+            if (string.Equals(args[0], VersionOption, StringComparison.OrdinalIgnoreCase))
+            {
+                WriteText(VersionText());
+                return 0;
+            }
+
+            if (!string.Equals(args[0], LicenseCommand, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            string[] options = args.Skip(1).ToArray();
+            if (options.Length == 1 && CommandHelp.IsHelpFlag(options[0]))
+            {
+                WriteText(Usage);
+                return 0;
+            }
+
+            if (options.Length == 0)
+            {
+                return Print(LegalNoticeFiles.License);
+            }
+
+            if (options.Length == 1 && IsThirdPartyOption(options[0]))
+            {
+                return Print(LegalNoticeFiles.ThirdPartyNotices);
+            }
+
+            _error.Write($"bam license: unknown argument '{string.Join(" ", options)}'.{Environment.NewLine}{Environment.NewLine}{Usage}");
+            return 1;
+        }
+
+        private static bool IsThirdPartyOption(string option)
+        {
+            return string.Equals(option, ThirdPartyOption, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(option, "/third-party", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private int Print(string fileName)
+        {
+            string? path = _locator.Find(fileName);
+            if (path == null)
+            {
+                _error.WriteLine($"bam license: {fileName} wasn't found. bam-toolkit ships it beside the tool; looked in:");
+                foreach (string folder in _locator.Folders)
+                {
+                    _error.WriteLine($"  {folder}");
+                }
+
+                return 1;
+            }
+
+            if (new FileInfo(path).Length == 0)
+            {
+                _error.WriteLine($"bam license: {path} is empty.");
+                return 1;
+            }
+
+            using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                file.CopyTo(_output);
+            }
+
+            _output.Flush();
+            return 0;
+        }
+
+        private void WriteText(string text)
+        {
+            byte[] bytes = Utf8NoBom.GetBytes(text);
+            _output.Write(bytes, 0, bytes.Length);
+            _output.Flush();
+        }
+    }
+}

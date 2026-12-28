@@ -31,6 +31,15 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 
 `bam`, `bam --help` and `bam help` list every command with its subcommands, then the external tools found in the toolkit directory. `bam <command>`, `bam <command> --help`, `bam help <command>` and `bam <command> <subcommand> --help` list one command's subcommands. An unknown command prints the listing and exits 1. `CommandHelp` builds the listing from the same menus the broker loads.
 
+## Legal notices
+
+GPL section 5(d) asks an interactive program to show its legal notices (bamtk#580). `Program` answers these before it loads any menu:
+
+- `bam --version` prints `bam-toolkit <version>, Copyright (C) 2015-2026 Bryan Apellanes`, then the GPL's own interactive notice with `show w` and `show c` replaced by `bam license`. The version is the assembly's informational version, which the build sets from `<Version>`.
+- `bam license` copies `LICENSE` to standard output byte for byte; `bam license --third-party` does the same for `THIRD-PARTY-NOTICES.txt`, the name bamtk#573 plans for the third-party notices (one constant, `LegalNoticeFiles.ThirdPartyNotices`). Nothing is compiled in. A missing or empty file is reported on standard error by name, with the folders searched, and exits 1.
+- `ShippedFileLocator` looks beside the assemblies (`AppContext.BaseDirectory`) first, then, when they sit in a tool package's `tools/<tfm>/<rid>` folder, at the package root three folders up. Global, local and `--tool-path` installs all use that layout, and the package's root files (`LICENSE`, `README.md`) are extracted there. A build copies `LICENSE` to its output (`CopyToOutputDirectory`), but the publish step doesn't, so the package holds one copy, at its root. Tests point it at a temp folder.
+- `license` is a `BuiltInCommand`, so `bam --help` lists it with the menus and `bam help license` prints its usage.
+
 ## Key Classes
 
 | Class | Description |
@@ -40,6 +49,8 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 | `CompositeCommandContextResolver` | Aggregates `MenuCommandContextResolver` and `ProcessCommandContextResolver` to load command contexts from both interactive menus and external executables. |
 | `CompositeCommandRunner` | Intended to run brokered commands from composite sources. **Not yet implemented.** |
 | `CommandHelp` / `HelpAnswer` | Answer `bam`, `bam --help`, `bam <command>` and `bam <command> --help` with the commands bam can run; every other invocation goes to the broker. |
+| `LegalNotices` / `ShippedFileLocator` / `LegalNoticeFiles` | `bam --version` and `bam license [--third-party]`: the copyright and no-warranty notice, and the shipped LICENSE and third-party notices printed as shipped. |
+| `BuiltInCommand` | A command `Program` answers itself, before the broker (`license`); `CommandHelp` lists it with the menus. |
 | `ToolsProcessCommandContextResolver` | Extends `ProcessCommandContextResolver` to search `.bam/tools` alongside default directories for executable commands. |
 | `GenerateMenuContainer` | The `generate` menu: `service-client` and `decorator` commands, each with an `-init` companion that writes a starter config. |
 | `GenerateServiceClientCommand` / `GenerateDecoratorCommand` | The console-independent actions behind the `generate` commands. Each validates its config, loads the target assembly and drives the matching `bam.generators` generator. |

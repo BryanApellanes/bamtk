@@ -124,6 +124,29 @@ echo "== bam generate service-client-init"
 run_bam generate service-client-init >/dev/null || fail "bam generate service-client-init exited non-zero"
 [ -s "$RUN/BamServiceClientGenerationConfig.yaml" ] || fail "service-client-init wrote no config"
 
+echo "== bam --version prints the copyright and no-warranty notice"
+VERSION_TEXT="$(run_bam --version | tr -d '\r')" || fail "bam --version exited non-zero"
+grep -qxF "bam-toolkit $VERSION, Copyright (C) 2015-2026 Bryan Apellanes" <<<"$VERSION_TEXT" || fail "bam --version has no copyright line for $VERSION:"$'\n'"$VERSION_TEXT"
+grep -qF "ABSOLUTELY NO WARRANTY; for details type \`bam license'." <<<"$VERSION_TEXT" || fail "bam --version has no no-warranty line:"$'\n'"$VERSION_TEXT"
+
+echo "== bam license prints the package's LICENSE byte for byte"
+# The installed tool finds LICENSE at the package root, not beside its assemblies (bamtk#580).
+run_bam license > "$WORK/license.out" || fail "bam license exited non-zero"
+cmp -s "$WORK/license.out" "$UNPACKED/LICENSE" || fail "bam license doesn't match the package's LICENSE"
+
+echo "== bam license --third-party prints the notices, or names them when the package has none"
+NOTICES="THIRD-PARTY-NOTICES.txt"
+if [ -f "$UNPACKED/$NOTICES" ]; then
+    run_bam license --third-party > "$WORK/notices.out" || fail "bam license --third-party exited non-zero"
+    cmp -s "$WORK/notices.out" "$UNPACKED/$NOTICES" || fail "bam license --third-party doesn't match the package's $NOTICES"
+else
+    if run_bam license --third-party > "$WORK/notices.out" 2> "$WORK/notices.err"; then
+        fail "bam license --third-party exited 0 with no $NOTICES in the package"
+    fi
+    grep -qF "$NOTICES" "$WORK/notices.err" || fail "bam license --third-party doesn't name $NOTICES: $(cat "$WORK/notices.err")"
+    [ ! -s "$WORK/notices.out" ] || fail "bam license --third-party printed to standard output with no $NOTICES"
+fi
+
 echo "== an unknown command exits non-zero"
 if run_bam no-such-command >/dev/null 2>&1; then
     fail "bam no-such-command exited 0"
