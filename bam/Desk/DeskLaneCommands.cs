@@ -200,8 +200,10 @@ namespace Bam.Desk
             {
                 DeskOutcome.Stale => $"it changed since you read it, or the id is taken; the desk has version {version}. Read it again (bam desk mine) and send that version",
                 DeskOutcome.Closed => $"it's closed: the question is already answered, or the note's thread is full; the desk has version {version}. To ask again, use a new id and link the earlier card",
+                DeskOutcome.NotAnswered => $"not answered yet: the owner hasn't answered that question, so there's nothing to pick up or record a result for; the desk has version {version}. Wait for bam desk answers to show it",
+                DeskOutcome.Invalid => "the desk refused the body as malformed: it couldn't read it, or a field such as the version was missing",
                 DeskOutcome.Forbidden => "this lane's key may not do that",
-                DeskOutcome.Unknown => "the desk has no such record",
+                DeskOutcome.Unknown => "the desk has no such record: no record has that id",
                 DeskOutcome.InvalidProof => "the desk refused this key's signature. Check that the level's lanes file has the entry bam desk key show prints, and this machine's clock",
                 DeskOutcome.TooLarge => "it's over the lane's size limit",
                 DeskOutcome.RateLimited => $"over the lane's rate limit; try again in {(reply.RetryAfter is TimeSpan wait ? Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture) + " seconds" : "a while")}",

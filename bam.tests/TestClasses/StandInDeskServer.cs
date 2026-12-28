@@ -27,6 +27,7 @@ namespace Bam.Tests.TestClasses
         private readonly Dictionary<string, string> _tokens = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly HashSet<string> _nonces = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, StoredRecord> _records = new Dictionary<string, StoredRecord>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _removed = new Dictionary<string, long>(StringComparer.Ordinal);
         private int _serial;
 
         internal StandInDeskServer(string epoch = "e1")
@@ -70,6 +71,21 @@ namespace Bam.Tests.TestClasses
         internal List<StreamedEvent> Events { get; } = new List<StreamedEvent>();
 
         internal IReadOnlyDictionary<string, StoredRecord> Records => _records;
+
+        /// <summary>How many server tokens the token route has issued.</summary>
+        internal int TokensIssued { get; private set; }
+
+        /// <summary>
+        /// Runs when <c>GET events</c> arrives, before the stream's starting point is worked out: a test adds a change
+        /// here to play one made between a read and the stream opening.
+        /// </summary>
+        internal Action<StandInDeskServer>? OnEventsRequested { get; set; }
+
+        /// <summary>Plays a site restart: the in-memory token key changes, so every token issued before is refused with 401.</summary>
+        internal void RotateTokenKey()
+        {
+            _tokens.Clear();
+        }
 
         /// <summary>Adds a key to the lanes file.</summary>
         internal void Admit(string handle, string lane, string publicPem)
@@ -181,6 +197,7 @@ namespace Bam.Tests.TestClasses
 
             string token = "server-" + Interlocked.Increment(ref _serial);
             _tokens[token] = decoded.ActorHandle;
+            TokensIssued++;
             return Reply(HttpStatusCode.OK, new JsonObject { ["token"] = token, ["expiresUtc"] = DateTimeOffset.UtcNow.AddMinutes(10).ToString("O") });
         }
 
@@ -231,13 +248,32 @@ namespace Bam.Tests.TestClasses
 
         private HttpResponseMessage Write(HttpMethod method, string route, LaneKey key, byte[] body, Dictionary<string, string> parameters)
         {
-            JsonObject? json = body.Length == 0 ? null : JsonNode.Parse(body) as JsonObject;
-            long version = json?["version"]?.GetValue<long>() ?? -1;
+            JsonObject? json = null;
+            long version;
             if (method == HttpMethod.Delete)
             {
                 // A DELETE carries its version in the query, and has no body: proxies drop a DELETE's body.
                 DeleteBodies += body.Length > 0 ? 1 : 0;
-                version = parameters.TryGetValue("version", out string? given) && long.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out long parsed) ? parsed : -1;
+                if (!parameters.TryGetValue("version", out string? given) || !long.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out version))
+                {
+                    return Invalid();
+                }
+            }
+            else
+            {
+                // A body the desk can't read, or one without a version, is 400 {error:"invalid"}.
+                try
+                {
+                    json = JsonNode.Parse(body) as JsonObject;
+                    if (json?["version"] is not JsonValue given || !given.TryGetValue(out version) || version < 0)
+                    {
+                        return Invalid();
+                    }
+                }
+                catch (Exception unreadable) when (unreadable is JsonException or InvalidOperationException or FormatException)
+                {
+                    return Invalid();
+                }
             }
 
             string[] parts = route.Split('/');
@@ -305,7 +341,9 @@ namespace Bam.Tests.TestClasses
                     return Conflict("stale", existing.Version);
                 }
 
+                // The removal takes the next version, and a record made again at that id continues from it.
                 _records.Remove(recordKey);
+                _removed[recordKey] = existing.Version + 1;
                 return Saved(existing.Version + 1);
             }
 
@@ -314,12 +352,13 @@ namespace Bam.Tests.TestClasses
                 return Conflict("closed", existing.Version);
             }
 
-            long current = existing?.Version ?? 0;
+            long current = existing?.Version ?? (_removed.TryGetValue(recordKey, out long removedAt) ? removedAt : 0);
             if (version != current)
             {
                 return Conflict("stale", current);
             }
 
+            _removed.Remove(recordKey);
             _records[recordKey] = new StoredRecord(existing?.Lane ?? owner, current + 1, false, json?.ToJsonString() ?? "{}");
             return Saved(current + 1);
         }
@@ -344,6 +383,12 @@ namespace Bam.Tests.TestClasses
             if (action == "withdraw" && question.Closed)
             {
                 return Conflict("closed", question.Version);
+            }
+
+            if (action is "picked-up" or "result" && !question.Closed)
+            {
+                // There's no answer to pick up or record a result for. 404 is only for an id that doesn't exist.
+                return Conflict("not_answered", question.Version);
             }
 
             if (action == "picked-up")
@@ -400,6 +445,7 @@ namespace Bam.Tests.TestClasses
 
         private HttpResponseMessage Stream(HttpRequestMessage request, Dictionary<string, string> parameters)
         {
+            OnEventsRequested?.Invoke(this);
             string? lastEventId = Header(request, "Last-Event-ID");
             LastEventIds.Add(lastEventId);
             long since = 0;
@@ -410,7 +456,8 @@ namespace Bam.Tests.TestClasses
             }
             else if (lastEventId is null)
             {
-                since = Since(parameters);
+                // With no Last-Event-ID and no ?epoch=&since=, the stream starts from now.
+                since = parameters.ContainsKey("epoch") || parameters.ContainsKey("since") ? Since(parameters) : Revision();
             }
 
             StringBuilder stream = new StringBuilder(": connected\n\n");
@@ -464,6 +511,8 @@ namespace Bam.Tests.TestClasses
         private static HttpResponseMessage Saved(long version) => Reply(HttpStatusCode.OK, new JsonObject { ["version"] = version });
 
         private static HttpResponseMessage Conflict(string error, long version) => Reply(HttpStatusCode.Conflict, new JsonObject { ["error"] = error, ["version"] = version });
+
+        private static HttpResponseMessage Invalid() => Reply(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid" });
 
         private static HttpResponseMessage Forbidden() => Reply(HttpStatusCode.Forbidden, new JsonObject { ["error"] = "forbidden" });
 

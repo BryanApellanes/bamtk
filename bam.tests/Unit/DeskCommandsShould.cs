@@ -253,17 +253,22 @@ namespace Bam.Tests.Unit
         [UnitTest(RunSynchronously = true)]
         public void ResumeTheEventStreamByLastEventId()
         {
-            When.A<DeskScenario>("reconnects after each drop with Last-Event-ID, keeps each event once, takes a new epoch's events whatever their revision, and reads the inbox on InboxChanged", (scenario) =>
+            When.A<DeskScenario>("opens from the place its first read gave, reconnects after each drop with Last-Event-ID, keeps each event once, takes a new epoch's events whatever their revision, and reads the inbox on InboxChanged", (scenario) =>
                 {
                     using DeskWorld assistant = new DeskWorld("assistant");
                     StandInDeskServer server = assistant.Server;
                     server.EventsPerConnection = 2;
-                    for (int revision = 1; revision <= 4; revision++)
+                    server.OnEventsRequested = desk =>
                     {
-                        server.Events.Add(new StandInDeskServer.StreamedEvent("e1", revision, revision == 3 ? "InboxChanged" : "StatusChanged", "r" + revision));
-                    }
+                        // The changes land after the watch's first read, so the stream carries them.
+                        desk.OnEventsRequested = null;
+                        for (int revision = 1; revision <= 4; revision++)
+                        {
+                            desk.Events.Add(new StandInDeskServer.StreamedEvent("e1", revision, revision == 3 ? "InboxChanged" : "StatusChanged", "r" + revision));
+                        }
 
-                    server.Notes.Add(new StandInDeskServer.Note("n1", "Hello from the owner", 3));
+                        desk.Notes.Add(new StandInDeskServer.Note("n1", "Hello from the owner", 3));
+                    };
                     IReadOnlyList<DeskEventData> first = assistant.Run(commands => new DeskWatch(commands) { MaxConnections = 3, Delay = (wait, token) => Task.CompletedTask }.RunAsync(CancellationToken.None));
                     List<string?> resumed = server.LastEventIds.ToList();
                     server.Epoch = "e2";
@@ -277,11 +282,137 @@ namespace Bam.Tests.Unit
                 .ShouldPass<WatchOutcome>((because, outcome) =>
                 {
                     because.ItsTrue($"it kept e1.1 to e1.4 once each ({string.Join(",", outcome.First)})", outcome.First.SequenceEqual(new[] { "e1.1", "e1.2", "e1.3", "e1.4" }));
-                    because.ItsTrue($"each reconnect resumed from the last kept event ({string.Join(",", outcome.Resumed.Select(id => id ?? "none"))})", outcome.Resumed.SequenceEqual(new string?[] { null, "e1.2", "e1.4" }));
+                    because.ItsTrue($"each reconnect resumed from the last kept event ({string.Join(",", outcome.Resumed.Select(id => id ?? "none"))})", outcome.Resumed.SequenceEqual(new string?[] { "e1.0", "e1.2", "e1.4" }));
                     because.ItsTrue($"after the restore it took e2.1 though its revision is lower ({string.Join(",", outcome.Second)})", outcome.Second.SequenceEqual(new[] { "e2.1" }));
                     because.ItsTrue($"its place is the new epoch's ({outcome.Kept})", outcome.Kept == new DeskCursorData("e2", 1));
                     because.ItsTrue("the owner's note was printed when the inbox changed", outcome.PrintedNote);
                     because.ItsTrue($"the assistant's watch told the desk it checked on each connection ({outcome.Checked})", outcome.Checked == 4);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void TakeTheNewVersionFromEveryWriteRemovesAndQuestionActionsIncluded()
+        {
+            When.A<DeskScenario>("every save returns the old version plus one: a remove takes the next version and a record made again continues from it, and withdraw, picked-up and result return the question's new version", (scenario) =>
+                {
+                    using DeskWorld client = new DeskWorld("client");
+                    long created = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(0)));
+                    long updated = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(1)));
+                    long removed = client.Run(commands => commands.RemoveAsync("status", "s1", 2));
+                    WriteFailure fromZero = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(0)));
+                    long again = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(removed)));
+                    client.Server.PutQuestion("q-open", "client", 1, false);
+                    long withdrawn = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "questions/q-open/withdraw", DeskJson.Bytes(new VersionBody(1))));
+                    client.Server.PutQuestion("q-done", "client", 5, true);
+                    long pickedUp = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "questions/q-done/picked-up", DeskJson.Bytes(new VersionBody(5))));
+                    long result = client.Run(commands => commands.WriteAsync(HttpMethod.Post, "questions/q-done/result", DeskJson.Bytes(new TextBody(6, "Shipped to dev"))));
+                    return new VersionOutcome(created, updated, removed, fromZero, again, withdrawn, pickedUp, result);
+                })
+                .TheTest
+                .ShouldPass<VersionOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"create and update return 1 then 2 ({outcome.Created}, {outcome.Updated})", outcome.Created == 1 && outcome.Updated == 2);
+                    because.ItsTrue($"the remove returns 3 ({outcome.Removed})", outcome.Removed == 3);
+                    because.ItsTrue($"making it again from 0 is stale, naming 3 ({outcome.FromZero.Message})", outcome.FromZero.Outcome == DeskOutcome.Stale && outcome.FromZero.Version == 3);
+                    because.ItsTrue($"making it again at the removed version continues to 4 ({outcome.Again})", outcome.Again == 4);
+                    because.ItsTrue($"withdraw returns the question's new version ({outcome.Withdrawn})", outcome.Withdrawn == 2);
+                    because.ItsTrue($"picked-up and result return 6 then 7 ({outcome.PickedUp}, {outcome.Result})", outcome.PickedUp == 6 && outcome.Result == 7);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SayNotAnsweredYetAndReportAMalformedBody()
+        {
+            When.A<DeskScenario>("picked-up or result on an unanswered question fails as not answered yet (409 not_answered), an id that doesn't exist is unknown (404), and a body the desk can't read is invalid (400)", (scenario) =>
+                {
+                    using DeskWorld client = new DeskWorld("client");
+                    client.Server.PutQuestion("q-open", "client", 2, false);
+                    WriteFailure pickedUp = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "questions/q-open/picked-up", DeskJson.Bytes(new VersionBody(2))));
+                    WriteFailure result = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "questions/q-open/result", DeskJson.Bytes(new TextBody(2, "done"))));
+                    WriteFailure missing = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "questions/q-none/picked-up", DeskJson.Bytes(new VersionBody(1))));
+                    WriteFailure unreadable = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Encoding.UTF8.GetBytes("{\"version\": 0,")));
+                    WriteFailure noVersion = client.Fail(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Encoding.UTF8.GetBytes("{\"title\":\"x\"}")));
+                    return new NotAnsweredOutcome(pickedUp, result, missing, unreadable, noVersion, client.Server.Records["questions/q-open"].Version);
+                })
+                .TheTest
+                .ShouldPass<NotAnsweredOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"picked-up on an unanswered question is not answered yet, naming its version ({outcome.PickedUp.Message})", outcome.PickedUp.Outcome == DeskOutcome.NotAnswered && outcome.PickedUp.Version == 2 && outcome.PickedUp.Message.Contains("not answered yet", StringComparison.Ordinal));
+                    because.ItsTrue($"result on it is too ({outcome.Result.Message})", outcome.Result.Outcome == DeskOutcome.NotAnswered && outcome.Result.Message.Contains("not answered yet", StringComparison.Ordinal));
+                    because.ItsTrue("the question kept its version", outcome.QuestionVersion == 2);
+                    because.ItsTrue($"an id that doesn't exist is unknown ({outcome.Missing.Message})", outcome.Missing.Outcome == DeskOutcome.Unknown);
+                    because.ItsTrue($"a body the desk can't read is invalid ({outcome.Unreadable.Message})", outcome.Unreadable.Outcome == DeskOutcome.Invalid && outcome.Unreadable.Message.Contains("malformed", StringComparison.Ordinal));
+                    because.ItsTrue($"a body without a version is invalid ({outcome.NoVersion.Message})", outcome.NoVersion.Outcome == DeskOutcome.Invalid);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void NeverMissAChangeMadeBetweenTheReadAndTheStream()
+        {
+            When.A<DeskScenario>("with no place kept, the desk streams from now, so watch reads first and opens the stream from that read's place: an answer made between the read and the stream opening is still taken", (scenario) =>
+                {
+                    using DeskWorld client = new DeskWorld("client");
+                    StandInDeskServer server = client.Server;
+                    server.Events.Add(new StandInDeskServer.StreamedEvent("e1", 1, "StatusChanged", "s0"));
+                    string fromNow = client.Run(async commands =>
+                    {
+                        using HttpResponseMessage response = await commands.Api.OpenEventsAsync(null, null, CancellationToken.None);
+                        return await response.Content.ReadAsStringAsync();
+                    });
+                    server.OnEventsRequested = desk =>
+                    {
+                        desk.OnEventsRequested = null;
+                        desk.Answer("q-late", "client", 1, 2);
+                        desk.Events.Add(new StandInDeskServer.StreamedEvent("e1", 2, "AnswerAdded", "q-late"));
+                    };
+                    IReadOnlyList<DeskEventData> kept = client.Run(commands => new DeskWatch(commands) { MaxConnections = 1 }.RunAsync(CancellationToken.None));
+                    return new ReadFirstOutcome(fromNow.Contains("id:", StringComparison.Ordinal), server.LastEventIds.Last(), kept.Select(item => item.Epoch + "." + item.Revision).ToList(),
+                        client.Output.ToString().Contains("Answer to q-late", StringComparison.Ordinal), server.PickedUp.ToList());
+                })
+                .TheTest
+                .ShouldPass<ReadFirstOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue("the stand-in streams from now when asked with no place", !outcome.NoPlaceSentEvents);
+                    because.ItsTrue($"watch opened with the place its read gave ({outcome.OpenedWith ?? "none"})", outcome.OpenedWith == "e1.1");
+                    because.ItsTrue($"it took the change made in between ({string.Join(",", outcome.Kept)})", outcome.Kept.SequenceEqual(new[] { "e1.2" }));
+                    because.ItsTrue("it printed the late answer and marked it picked up", outcome.PrintedLateAnswer && outcome.PickedUp.SequenceEqual(new[] { "q-late" }));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SurviveTheDeskChangingItsTokenKey()
+        {
+            When.A<DeskScenario>("after a site restart the desk's token key changes and every token is refused with 401: one client gets a new token through /actor/token once and sends again, for writes, reads and the event stream", (scenario) =>
+                {
+                    using DeskWorld client = new DeskWorld("client");
+                    StandInDeskServer server = client.Server;
+                    return client.Session(commands =>
+                    {
+                        commands.MineAsync(null).GetAwaiter().GetResult();
+                        int tokensBefore = server.TokensIssued;
+                        server.RotateTokenKey();
+                        long saved = commands.WriteAsync(HttpMethod.Post, "status/s1", Status(0)).GetAwaiter().GetResult();
+                        server.RotateTokenKey();
+                        commands.MineAsync(null).GetAwaiter().GetResult();
+                        server.OnEventsRequested = desk => desk.RotateTokenKey();
+                        IReadOnlyList<DeskEventData> watched = new DeskWatch(commands) { MaxConnections = 2, Delay = (wait, token) => Task.CompletedTask }.RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+                        return new RotationOutcome(saved, server.TokensIssued - tokensBefore, server.Requests.Count(request => request.Refusal == "token"), server.LastEventIds.Count);
+                    });
+                })
+                .TheTest
+                .ShouldPass<RotationOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"the write after the restart was saved ({outcome.Saved})", outcome.Saved == 1);
+                    because.ItsTrue($"each refused token was replaced once ({outcome.NewTokens} new tokens, {outcome.Refused} refusals)", outcome.Refused >= 3 && outcome.NewTokens == outcome.Refused);
+                    because.ItsTrue($"the watch connected again after its token was refused ({outcome.Connections} connections)", outcome.Connections == 2);
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -311,6 +442,9 @@ namespace Bam.Tests.Unit
                         bool set = broker.BrokerCommand(new[] { "desk", "status", "set", "--id=s1", "--version=0", "--section=progress", "--title=Building" }.Concat(common).ToArray()).Success;
                         bool noVersion = broker.BrokerCommand(new[] { "desk", "status", "set", "--id=s2", "--section=progress", "--title=x" }.Concat(common).ToArray()).Success;
                         bool answers = broker.BrokerCommand(new[] { "desk", "answers" }.Concat(common).ToArray()).Success;
+                        server.PutQuestion("q-open", "client", 1, false);
+                        bool notAnswered = broker.BrokerCommand(new[] { "desk", "picked-up", "--id=q-open", "--version=1" }.Concat(common).ToArray()).Success;
+                        bool notAnsweredSent = server.Requests.Any(request => request.Target == "/desk/api/questions/q-open/picked-up" && request.Handle is not null);
                         bool stray = broker.BrokerCommand(new[] { "desk", "answers", "extra" }.Concat(common).ToArray()).Success;
                         string[] card = DeskMenuContainer.NormalizeRun(new[] { "desk", "run", "deploy-dev" });
                         bool listed = broker.BrokerCommand(new[] { "desk", "run" }).Success;
@@ -320,7 +454,7 @@ namespace Bam.Tests.Unit
                         HashSet<string> commands = new HashSet<string>(typeof(DeskMenuContainer).GetMethods()
                             .Select(method => method.GetCustomAttributes(typeof(ConsoleCommandAttribute), false).OfType<ConsoleCommandAttribute>().FirstOrDefault())
                             .Where(attribute => attribute is not null).Select(attribute => attribute!.OptionName ?? string.Empty), StringComparer.Ordinal);
-                        return new CliOutcome(set, server.Records.ContainsKey("status/s1"), noVersion, answers, stray, card, listed, dash, skip, two, commands);
+                        return new CliOutcome(set, server.Records.ContainsKey("status/s1"), noVersion, answers, notAnswered, notAnsweredSent, stray, card, listed, dash, skip, two, commands);
                     }
                     finally
                     {
@@ -336,6 +470,7 @@ namespace Bam.Tests.Unit
                     because.ItsTrue("bam desk status set runs and the desk has the item", outcome.Set && outcome.Stored);
                     because.ItsTrue("a write without --version is refused", !outcome.NoVersion);
                     because.ItsTrue("bam desk answers runs", outcome.Answers);
+                    because.ItsTrue("picked-up on an unanswered question reached the desk and failed", outcome.NotAnsweredSent && !outcome.NotAnswered);
                     because.ItsTrue("a stray word is refused", !outcome.Stray);
                     because.ItsTrue($"bam desk run <id> reaches run with the id ({string.Join(" ", outcome.Card)})", outcome.Card.SequenceEqual(new[] { "desk", "run", "--id=deploy-dev" }));
                     because.ItsTrue("bam desk run alone lists the scripts", outcome.Listed);
@@ -443,6 +578,14 @@ namespace Bam.Tests.Unit
                 return action(new DeskLaneCommands(api, Place, Output, Info)).GetAwaiter().GetResult();
             }
 
+            /// <summary>Runs several commands through one signed client, as a long-lived session does.</summary>
+            internal T Session<T>(Func<DeskLaneCommands, T> action)
+            {
+                using DeskSigner signer = new DeskSigner(Lane, Handle, "dev", Key);
+                using DeskApi api = new DeskApi(signer, StandInDeskServer.Host, Server, TimeProvider.System);
+                return action(new DeskLaneCommands(api, Place, Output, Info));
+            }
+
             internal WriteFailure Fail<T>(Func<DeskLaneCommands, Task<T>> action)
             {
                 try
@@ -495,6 +638,14 @@ namespace Bam.Tests.Unit
 
         private sealed record WatchOutcome(List<string> First, List<string?> Resumed, List<string> Second, DeskCursorData? Kept, bool PrintedNote, int Checked);
 
-        private sealed record CliOutcome(bool Set, bool Stored, bool NoVersion, bool Answers, bool Stray, string[] Card, bool Listed, bool Dash, bool Skip, bool Two, HashSet<string> Commands);
+        private sealed record VersionOutcome(long Created, long Updated, long Removed, WriteFailure FromZero, long Again, long Withdrawn, long PickedUp, long Result);
+
+        private sealed record NotAnsweredOutcome(WriteFailure PickedUp, WriteFailure Result, WriteFailure Missing, WriteFailure Unreadable, WriteFailure NoVersion, long QuestionVersion);
+
+        private sealed record ReadFirstOutcome(bool NoPlaceSentEvents, string? OpenedWith, List<string> Kept, bool PrintedLateAnswer, List<string> PickedUp);
+
+        private sealed record RotationOutcome(long Saved, int NewTokens, int Refused, int Connections);
+
+        private sealed record CliOutcome(bool Set, bool Stored, bool NoVersion, bool Answers, bool NotAnswered, bool NotAnsweredSent, bool Stray, string[] Card, bool Listed, bool Dash, bool Skip, bool Two, HashSet<string> Commands);
     }
 }

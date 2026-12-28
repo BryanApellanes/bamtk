@@ -8,7 +8,9 @@ namespace Bam.Desk
     /// <c>bam desk watch</c>: follows the desk's signed event stream (<c>GET events</c>, server-sent events whose ids are
     /// <c>&lt;epoch&gt;.&lt;revision&gt;</c>), prints each event, reads the new answers (and, for the assistant, the new
     /// notes) as they come, and keeps its place. When the stream drops it connects again and resumes with
-    /// <c>Last-Event-ID</c> from the last event it kept. An event from a new epoch is taken whatever its revision, because
+    /// <c>Last-Event-ID</c> from the last event it kept. With no place kept yet it reads first (answers, and the inbox for
+    /// the assistant) and opens the stream with <c>Last-Event-ID</c> set to the place that read gave, because the desk
+    /// streams from now when asked with no place. An event from a new epoch is taken whatever its revision, because
     /// after a restore the revisions start over.
     /// </summary>
     public sealed class DeskWatch
@@ -50,13 +52,22 @@ namespace Bam.Desk
             DeskCursorData? cursor = Commands.Place.Cursor(api.Signer.Handle, EventsRead);
             int connections = 0;
             TimeSpan wait = Backoff;
-            info.WriteLine(cursor is null ? "Watching from now." : $"Watching from {Id(cursor)}.");
+            info.WriteLine(cursor is null ? "Watching: reading what's there first." : $"Watching from {Id(cursor)}.");
             while (!cancellationToken.IsCancellationRequested && (MaxConnections == 0 || connections < MaxConnections))
             {
                 connections++;
                 TimeSpan? retryAfter = null;
                 try
                 {
+                    if (cursor is null)
+                    {
+                        // The desk streams from now when asked with no place, so a change made between a read and the stream
+                        // opening would be lost. Read first, and open the stream from the place that read gave.
+                        cursor = await ReadFirstAsync().ConfigureAwait(false);
+                        Commands.Place.Keep(api.Signer.Handle, EventsRead, cursor);
+                        info.WriteLine($"Read up to {Id(cursor)}; following from there.");
+                    }
+
                     using HttpResponseMessage response = await api.OpenEventsAsync(cursor, cursor is null ? null : Id(cursor), cancellationToken).ConfigureAwait(false);
                     if (response.StatusCode != HttpStatusCode.OK)
                     {
@@ -92,6 +103,11 @@ namespace Bam.Desk
                 catch (Exception dropped) when (dropped is HttpRequestException or IOException && !cancellationToken.IsCancellationRequested)
                 {
                     info.WriteLine($"Lost the desk ({DeskText.Line(dropped.Message)}).");
+                }
+                catch (DeskRefusedException refused) when (refused.Outcome is DeskOutcome.RateLimited or DeskOutcome.Failed && !cancellationToken.IsCancellationRequested)
+                {
+                    // The first read failed for a reason connecting again can fix.
+                    info.WriteLine(refused.Message);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -132,6 +148,30 @@ namespace Bam.Desk
             }
 
             return new DeskCursorData(id.Substring(0, dot), revision);
+        }
+
+        /// <summary>
+        /// Reads before the first connection: the assistant's new notes, then the new answers, printing them as the reads
+        /// always do. The place kept is the lower of the reads' revisions, so nothing between them is skipped.
+        /// </summary>
+        private async Task<DeskCursorData> ReadFirstAsync()
+        {
+            DeskCursorData? lowest = null;
+            if (Commands.Api.Signer.IsAssistant)
+            {
+                InboxReply inbox = await Commands.InboxAsync().ConfigureAwait(false);
+                lowest = new DeskCursorData(inbox.Epoch, inbox.Revision);
+            }
+
+            AnswersReply answers = await Commands.AnswersAsync().ConfigureAwait(false);
+            DeskCursorData read = new DeskCursorData(answers.Epoch, answers.Revision);
+            if (lowest is null || !string.Equals(lowest.Epoch, read.Epoch, StringComparison.Ordinal) || read.Revision < lowest.Revision)
+            {
+                // A different epoch between the two reads means a restore: the later read's place is the one that holds.
+                lowest = read;
+            }
+
+            return lowest;
         }
 
         private static string Id(DeskCursorData cursor)

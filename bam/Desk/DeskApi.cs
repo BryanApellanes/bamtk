@@ -189,7 +189,9 @@ namespace Bam.Desk
             {
                 HttpStatusCode.OK => DeskOutcome.Saved,
                 HttpStatusCode.Conflict when string.Equals(error, "closed", StringComparison.Ordinal) => DeskOutcome.Closed,
+                HttpStatusCode.Conflict when string.Equals(error, "not_answered", StringComparison.Ordinal) => DeskOutcome.NotAnswered,
                 HttpStatusCode.Conflict => DeskOutcome.Stale,
+                HttpStatusCode.BadRequest => DeskOutcome.Invalid,
                 HttpStatusCode.Forbidden => DeskOutcome.Forbidden,
                 HttpStatusCode.NotFound => DeskOutcome.Unknown,
                 HttpStatusCode.Unauthorized => DeskOutcome.InvalidProof,
@@ -228,6 +230,12 @@ namespace Bam.Desk
 
         /// <summary>409 <c>closed</c>: the question is already answered, or the note's thread is full.</summary>
         Closed,
+
+        /// <summary>409 <c>not_answered</c>: <c>picked-up</c> or <c>result</c> on a question the owner hasn't answered yet.</summary>
+        NotAnswered,
+
+        /// <summary>400 <c>invalid</c>: the desk couldn't read the body, or it was missing a field.</summary>
+        Invalid,
 
         /// <summary>403: this lane may not do that.</summary>
         Forbidden,
