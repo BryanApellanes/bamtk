@@ -27,8 +27,8 @@ namespace Bam.Catalog.Cli
         /// <summary>
         /// Checks the file and prints the result: a one-line summary when it's sound, followed by a warning line for each
         /// value left to its default (<see cref="CatalogRules.Warnings"/>), else one line per problem. Warnings never count
-        /// as problems. The file's
-        /// text is printed only through <see cref="ServerText.Printable"/>, so a hostile file can't send terminal escapes.
+        /// as problems. The file's text is printed only through <see cref="ServerText.Printable"/>, so a hostile file
+        /// can't send terminal escapes.
         /// </summary>
         /// <param name="file">The catalog file.</param>
         /// <returns>The problems found; empty when the catalog is sound.</returns>
