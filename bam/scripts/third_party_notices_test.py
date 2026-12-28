@@ -89,7 +89,8 @@ class Fixture:
 class ThirdPartyNoticesTest(unittest.TestCase):
     def setUp(self):
         self.saved = (third_party_notices.PACKAGE_EXTRA_TEXTS, third_party_notices.PACKAGE_SKIPPED_TEXTS,
-                      third_party_notices.OWN_LICENSE_IN)
+                      third_party_notices.OWN_LICENSE_IN, third_party_notices.REQUIRED_COMMITTED_TEXTS)
+        third_party_notices.REQUIRED_COMMITTED_TEXTS = {}
         third_party_notices.PACKAGE_EXTRA_TEXTS = {}
         third_party_notices.PACKAGE_SKIPPED_TEXTS = {}
         third_party_notices.OWN_LICENSE_IN = {}
@@ -120,7 +121,7 @@ class ThirdPartyNoticesTest(unittest.TestCase):
 
     def tearDown(self):
         (third_party_notices.PACKAGE_EXTRA_TEXTS, third_party_notices.PACKAGE_SKIPPED_TEXTS,
-         third_party_notices.OWN_LICENSE_IN) = self.saved
+         third_party_notices.OWN_LICENSE_IN, third_party_notices.REQUIRED_COMMITTED_TEXTS) = self.saved
         shutil.rmtree(self.root)
 
     def add_and_write(self, name, files, binaries=None):
@@ -273,6 +274,25 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         code, output = self.add_and_write("Bidi", {"LICENSE.txt": "Bidi \u202elicense\n"})
         self.assertEqual(code, 2, output)
         self.assertIn("U+202E", output)
+
+    def test_a_required_committed_text_that_is_present_passes(self):
+        third_party_notices.REQUIRED_COMMITTED_TEXTS = {"beta": ("COPYING",)}
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 0, output)
+
+    def test_a_required_committed_text_that_is_deleted_fails(self):
+        f = self.fixture
+        third_party_notices.REQUIRED_COMMITTED_TEXTS = {"beta": ("COPYING", "embedded-notice.txt")}
+        code, output = f.run("check")
+        self.assertEqual(code, 2, output)
+        self.assertIn("needs embedded-notice.txt under bam/third-party/beta/", output)
+
+    def test_a_required_committed_folder_that_is_deleted_fails(self):
+        f = self.fixture
+        third_party_notices.REQUIRED_COMMITTED_TEXTS = {"alpha": ("embedded-notice.txt",)}
+        code, output = f.run("check")
+        self.assertEqual(code, 2, output)
+        self.assertIn("Alpha 1.0.0 needs embedded-notice.txt", output)
 
     def test_check_fails_on_control_characters_in_the_committed_file(self):
         f = self.fixture

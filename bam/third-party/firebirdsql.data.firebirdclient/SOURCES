@@ -1,0 +1,7 @@
+# <file> <where it was copied from>. The package's own license.txt is in the package. DotNetZip-zlib-notice.txt is the
+# license header of the DotNetZip/jzlib/zlib code compiled into the dll (src/FirebirdSql.Data.External/zlib), copied
+# verbatim (whole lines, comment markers kept) from the source at the commit the nuspec names, at the lines in the URL.
+# DotNetZip-LICENSE is the "License.txt" that header points to, from DotNetZip's maintained repository (bamtk#573).
+version 10.3.4
+DotNetZip-zlib-notice.txt https://github.com/FirebirdSQL/NETProvider/blob/c6ad75a7f72bb32e1ef6ba65826c0cd554d208bb/src/FirebirdSql.Data.External/zlib/Zlib.cs#L1-L87
+DotNetZip-LICENSE https://github.com/haf/DotNetZip.Semverd/blob/8d8ad1857ac98c8eb6f548f7b044facdf5952d3f/LICENSE

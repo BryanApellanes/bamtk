@@ -1,5 +1,21 @@
-# <file> <where it was copied from>.
-# The package carries no license or notice file. These are the license and notice files at the root of the source
-# repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# <file> <where it was copied from>. The package carries no license or notice file; LICENSE.txt is the license at the
+# root of its repository, at the commit its nuspec names. The *-notice.txt files and UnRAR-license.txt are the license
+# headers of third-party code compiled into the dll, and the UnRAR license its RAR 1.5/2.0 unpackers' header applies,
+# copied verbatim (whole lines, comment markers kept) from the source at that commit, at the lines in each URL.
+# DotNetZip-LICENSE is the "License.txt" the DotNetZip headers point to, from DotNetZip's maintained repository (the
+# original codeplex project is gone). Apache-LICENSE-2.0.txt is the license the bzip2 and Six Labors headers name,
+# copied on 2026-12-27 (the URL isn't versioned). dotnet-runtime-LICENSE.TXT is the MIT license the .NET Foundation
+# header on the Deflate64 code names, from the .NET runtime (src/runtime in dotnet/dotnet) at the commit the 10.0.1 .NET
+# packages name; the Deflate64 code doesn't say which runtime version it came from (bamtk#573).
 version 0.48.1
 LICENSE.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt
+DotNetZip-zlib-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate/Zlib.cs#L1-L63
+DotNetZip-LICENSE https://github.com/haf/DotNetZip.Semverd/blob/8d8ad1857ac98c8eb6f548f7b044facdf5952d3f/LICENSE
+bzip2-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/BZip2/CBZip2InputStream.cs#L10-L24
+Apache-LICENSE-2.0.txt https://www.apache.org/licenses/LICENSE-2.0.txt
+SixLabors-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Algorithms/Adler32.cs#L1-L2
+ADC-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/ADC/ADCBase.cs#L1-L25
+junrar-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Rar/UnpackV1/Unpack15.cs#L1-L8
+UnRAR-license.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/reference/unrar/license.txt
+Deflate64-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate64/InflaterManaged.cs#L1-L27
+dotnet-runtime-LICENSE.TXT https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT

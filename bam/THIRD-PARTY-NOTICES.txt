@@ -45,6 +45,12 @@ Repository: https://github.com/bcgit/bc-csharp (commit b4f2f6ad76bcd1f11f365ee50
 Texts: [3] LICENSE.md in the BouncyCastle.Cryptography 2.6.2 package
        [4] README.md in the BouncyCastle.Cryptography 2.6.2 package
        [5] https://www.apache.org/licenses/LICENSE-2.0.txt (copied to bam/third-party/bouncycastle.cryptography/Apache-LICENSE-2.0.txt)
+       [6] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/crypto/digests/Blake2b_X86.cs#L11-L34 (copied to bam/third-party/bouncycastle.cryptography/Blake2Fast-notice.txt)
+       [7] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/pqc/crypto/falcon/FalconCodec.cs#L9-L36 (copied to bam/third-party/bouncycastle.cryptography/Falcon-notice.txt)
+       [8] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/zlib/ZInputStream.cs#L1-L34 (copied to bam/third-party/bouncycastle.cryptography/JZlib-ZInputStream-notice.txt)
+       [9] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/zlib/Deflate.cs#L2-L35 (copied to bam/third-party/bouncycastle.cryptography/JZlib-notice.txt)
+       [10] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/crypto/engines/SerpentEngineBase.cs#L127-L140 (copied to bam/third-party/bouncycastle.cryptography/Serpent-notice.txt)
+       [11] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/bzip2/CBZip2InputStream.cs#L1-L23 (copied to bam/third-party/bouncycastle.cryptography/bzip2-notice.txt)
 
 DnsClient 1.6.1
 Files: DnsClient.dll
@@ -54,7 +60,11 @@ Copyright: Copyright (c) 2021 Michael Conrad
 Authors: MichaCo
 Project: http://dnsclient.michaco.net/
 Repository: https://github.com/MichaCo/DnsClient.NET
-Texts: [6] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/LICENSE (copied to bam/third-party/dnsclient/LICENSE)
+Texts: [5] https://www.apache.org/licenses/LICENSE-2.0.txt (copied to bam/third-party/dnsclient/Apache-LICENSE-2.0.txt)
+       [12] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/LICENSE (copied to bam/third-party/dnsclient/LICENSE)
+       [13] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/src/DnsClient/Internal/StringBuilderObjectPool.cs#L33-L36 (copied to bam/third-party/dnsclient/ObjectPool-notice.txt)
+       [14] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/src/DnsClient/Interop/Linux/RowConfigReader.cs#L1-L3 (copied to bam/third-party/dnsclient/dotnet-RowConfigReader-notice.txt)
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/dnsclient/dotnet-runtime-LICENSE.TXT)
 
 EcmaScript.NET 2.0.0
 Files: EcmaScript.NET.dll
@@ -64,9 +74,9 @@ Copyright: 2011
 Authors: Pure Krome
 Project: https://github.com/PureKrome/EcmaScript.NET
 Repository: https://github.com/PureKrome/EcmaScript.NET
-Texts: [7] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/License.txt (copied to bam/third-party/ecmascript.net/License.txt)
-       [8] https://www.mozilla.org/media/MPL/1.1/index.txt (copied to bam/third-party/ecmascript.net/MPL-1.1.txt)
-       [9] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/src/EcmaScript.NET/Resources/LICENSE (copied to bam/third-party/ecmascript.net/Rhino-LICENSE)
+Texts: [16] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/License.txt (copied to bam/third-party/ecmascript.net/License.txt)
+       [17] https://www.mozilla.org/media/MPL/1.1/index.txt (copied to bam/third-party/ecmascript.net/MPL-1.1.txt)
+       [18] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/src/EcmaScript.NET/Resources/LICENSE (copied to bam/third-party/ecmascript.net/Rhino-LICENSE)
 
 FirebirdSql.Data.FirebirdClient 10.3.4
 Files: FirebirdSql.Data.FirebirdClient.dll
@@ -76,7 +86,9 @@ Copyright: (c) 2002-2025
 Authors: FirebirdSQL
 Project: http://www.firebirdsql.org/en/net-provider/
 Repository: https://github.com/FirebirdSQL/NETProvider (commit c6ad75a7f72bb32e1ef6ba65826c0cd554d208bb)
-Texts: [10] license.txt in the FirebirdSql.Data.FirebirdClient 10.3.4 package
+Texts: [19] license.txt in the FirebirdSql.Data.FirebirdClient 10.3.4 package
+       [20] https://github.com/haf/DotNetZip.Semverd/blob/8d8ad1857ac98c8eb6f548f7b044facdf5952d3f/LICENSE (copied to bam/third-party/firebirdsql.data.firebirdclient/DotNetZip-LICENSE)
+       [21] https://github.com/FirebirdSQL/NETProvider/blob/c6ad75a7f72bb32e1ef6ba65826c0cd554d208bb/src/FirebirdSql.Data.External/zlib/Zlib.cs#L1-L87 (copied to bam/third-party/firebirdsql.data.firebirdclient/DotNetZip-zlib-notice.txt)
 
 Google.Protobuf 3.32.0
 Files: Google.Protobuf.dll
@@ -86,7 +98,7 @@ Copyright: Copyright 2015, Google Inc.
 Authors: Google Inc.
 Project: https://github.com/protocolbuffers/protobuf
 Repository: https://github.com/protocolbuffers/protobuf.git (commit 4fbd1111a292d04746c732573025e3251de0bb9c)
-Texts: [11] https://github.com/protocolbuffers/protobuf/blob/4fbd1111a292d04746c732573025e3251de0bb9c/LICENSE (copied to bam/third-party/google.protobuf/LICENSE)
+Texts: [22] https://github.com/protocolbuffers/protobuf/blob/4fbd1111a292d04746c732573025e3251de0bb9c/LICENSE (copied to bam/third-party/google.protobuf/LICENSE)
 
 Handlebars.Net 2.1.6
 Files: Handlebars.dll
@@ -96,7 +108,9 @@ Copyright: Copyright © 2014-2020 Rex Morgan
 Authors: Rex Morgan
 Project: https://github.com/Handlebars-Net
 Repository: https://github.com/Handlebars-Net/Handlebars.Net (commit 9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee)
-Texts: [12] https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/LICENSE (copied to bam/third-party/handlebars.net/LICENSE)
+Texts: [23] https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/LICENSE (copied to bam/third-party/handlebars.net/LICENSE)
+       [14] https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/source/Handlebars/Collections/DictionarySlim.cs#L1-L3 (copied to bam/third-party/handlebars.net/dotnet-DictionarySlim-notice.txt)
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/handlebars.net/dotnet-runtime-LICENSE.TXT)
 
 K4os.Compression.LZ4 1.3.8
 Files: K4os.Compression.LZ4.dll
@@ -106,7 +120,7 @@ Copyright: Milosz Krajewski
 Authors: Milosz Krajewski
 Project: https://github.com/MiloszKrajewski/K4os.Compression.LZ4
 Repository: https://github.com/MiloszKrajewski/K4os.Compression.LZ4
-Texts: [13] https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE (copied to bam/third-party/k4os.compression.lz4/LICENSE)
+Texts: [24] https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE (copied to bam/third-party/k4os.compression.lz4/LICENSE)
 
 K4os.Compression.LZ4.Streams 1.3.8
 Files: K4os.Compression.LZ4.Streams.dll
@@ -116,7 +130,7 @@ Copyright: Milosz Krajewski
 Authors: Milosz Krajewski
 Project: https://github.com/MiloszKrajewski/K4os.Compression.LZ4
 Repository: https://github.com/MiloszKrajewski/K4os.Compression.LZ4
-Texts: [13] https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE (copied to bam/third-party/k4os.compression.lz4.streams/LICENSE)
+Texts: [24] https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE (copied to bam/third-party/k4os.compression.lz4.streams/LICENSE)
 
 K4os.Hash.xxHash 1.0.8
 Files: K4os.Hash.xxHash.dll
@@ -126,7 +140,7 @@ Copyright: Milosz Krajewski
 Authors: Milosz Krajewski
 Project: https://github.com/MiloszKrajewski/K4os.Hash.xxHash
 Repository: https://github.com/MiloszKrajewski/K4os.Hash.xxHash
-Texts: [13] https://github.com/MiloszKrajewski/K4os.Hash.xxHash/blob/c36ef54edbd778c082cab04df7e42cb72a22d887/LICENSE (copied to bam/third-party/k4os.hash.xxhash/LICENSE)
+Texts: [24] https://github.com/MiloszKrajewski/K4os.Hash.xxHash/blob/c36ef54edbd778c082cab04df7e42cb72a22d887/LICENSE (copied to bam/third-party/k4os.hash.xxhash/LICENSE)
 
 Microsoft.Bcl.AsyncInterfaces 1.1.1
 Files: Microsoft.Bcl.AsyncInterfaces.dll
@@ -135,8 +149,8 @@ License URL: https://licenses.nuget.org/MIT
 Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/dotnet/corefx
-Texts: [14] LICENSE.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
-       [15] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
+Texts: [15] LICENSE.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
+       [25] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
 
 Microsoft.Bcl.Cryptography 9.0.4
 Files: Microsoft.Bcl.Cryptography.dll
@@ -146,8 +160,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit f57e6dc747158ab7ade4e62a75a6750d16b771e8)
-Texts: [14] LICENSE.TXT in the Microsoft.Bcl.Cryptography 9.0.4 package
-       [16] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.Cryptography 9.0.4 package
+Texts: [15] LICENSE.TXT in the Microsoft.Bcl.Cryptography 9.0.4 package
+       [26] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.Cryptography 9.0.4 package
 
 Microsoft.CodeAnalysis.Common 5.0.0
 Files: Microsoft.CodeAnalysis.dll, cs/Microsoft.CodeAnalysis.resources.dll, de/Microsoft.CodeAnalysis.resources.dll, es/Microsoft.CodeAnalysis.resources.dll, fr/Microsoft.CodeAnalysis.resources.dll, it/Microsoft.CodeAnalysis.resources.dll, ja/Microsoft.CodeAnalysis.resources.dll, ko/Microsoft.CodeAnalysis.resources.dll, pl/Microsoft.CodeAnalysis.resources.dll, pt-BR/Microsoft.CodeAnalysis.resources.dll, ru/Microsoft.CodeAnalysis.resources.dll, tr/Microsoft.CodeAnalysis.resources.dll, zh-Hans/Microsoft.CodeAnalysis.resources.dll, zh-Hant/Microsoft.CodeAnalysis.resources.dll
@@ -157,8 +171,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/dotnet/roslyn
 Repository: https://github.com/dotnet/roslyn (commit 6c4a46a31302167b425d5e0a31ea83c9a9aa1d09)
-Texts: [14] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/License.txt (copied to bam/third-party/microsoft.codeanalysis.common/License.txt)
-       [17] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt (copied to bam/third-party/microsoft.codeanalysis.common/THIRD-PARTY-NOTICES.txt)
+Texts: [15] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/License.txt (copied to bam/third-party/microsoft.codeanalysis.common/License.txt)
+       [27] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt (copied to bam/third-party/microsoft.codeanalysis.common/THIRD-PARTY-NOTICES.txt)
 
 Microsoft.CodeAnalysis.CSharp 5.0.0
 Files: Microsoft.CodeAnalysis.CSharp.dll, cs/Microsoft.CodeAnalysis.CSharp.resources.dll, de/Microsoft.CodeAnalysis.CSharp.resources.dll, es/Microsoft.CodeAnalysis.CSharp.resources.dll, fr/Microsoft.CodeAnalysis.CSharp.resources.dll, it/Microsoft.CodeAnalysis.CSharp.resources.dll, ja/Microsoft.CodeAnalysis.CSharp.resources.dll, ko/Microsoft.CodeAnalysis.CSharp.resources.dll, pl/Microsoft.CodeAnalysis.CSharp.resources.dll, pt-BR/Microsoft.CodeAnalysis.CSharp.resources.dll, ru/Microsoft.CodeAnalysis.CSharp.resources.dll, tr/Microsoft.CodeAnalysis.CSharp.resources.dll, zh-Hans/Microsoft.CodeAnalysis.CSharp.resources.dll, zh-Hant/Microsoft.CodeAnalysis.CSharp.resources.dll
@@ -168,8 +182,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/dotnet/roslyn
 Repository: https://github.com/dotnet/roslyn (commit 6c4a46a31302167b425d5e0a31ea83c9a9aa1d09)
-Texts: [14] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/License.txt (copied to bam/third-party/microsoft.codeanalysis.csharp/License.txt)
-       [17] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt (copied to bam/third-party/microsoft.codeanalysis.csharp/THIRD-PARTY-NOTICES.txt)
+Texts: [15] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/License.txt (copied to bam/third-party/microsoft.codeanalysis.csharp/License.txt)
+       [27] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt (copied to bam/third-party/microsoft.codeanalysis.csharp/THIRD-PARTY-NOTICES.txt)
 
 Microsoft.Data.SqlClient 6.0.2
 Files: Microsoft.Data.SqlClient.dll, cs/Microsoft.Data.SqlClient.resources.dll, de/Microsoft.Data.SqlClient.resources.dll, es/Microsoft.Data.SqlClient.resources.dll, fr/Microsoft.Data.SqlClient.resources.dll, it/Microsoft.Data.SqlClient.resources.dll, ja/Microsoft.Data.SqlClient.resources.dll, ko/Microsoft.Data.SqlClient.resources.dll, pl/Microsoft.Data.SqlClient.resources.dll, pt-BR/Microsoft.Data.SqlClient.resources.dll, ru/Microsoft.Data.SqlClient.resources.dll, runtimes/unix/lib/net9.0/Microsoft.Data.SqlClient.dll, runtimes/win/lib/net9.0/Microsoft.Data.SqlClient.dll, tr/Microsoft.Data.SqlClient.resources.dll, zh-Hans/Microsoft.Data.SqlClient.resources.dll, zh-Hant/Microsoft.Data.SqlClient.resources.dll
@@ -179,8 +193,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://aka.ms/sqlclientproject
 Repository: https://github.com/dotnet/sqlclient (commit b16dec0a5622fd5b3d5311191bac4cafadc43e60)
-Texts: [18] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE (copied to bam/third-party/microsoft.data.sqlclient/LICENSE)
-       [19] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/NOTICE.txt (copied to bam/third-party/microsoft.data.sqlclient/NOTICE.txt)
+Texts: [28] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE (copied to bam/third-party/microsoft.data.sqlclient/LICENSE)
+       [29] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/NOTICE.txt (copied to bam/third-party/microsoft.data.sqlclient/NOTICE.txt)
 
 Microsoft.Data.SqlClient.SNI.runtime 6.0.2
 Files: runtimes/win-arm64/native/Microsoft.Data.SqlClient.SNI.dll, runtimes/win-x64/native/Microsoft.Data.SqlClient.SNI.dll, runtimes/win-x86/native/Microsoft.Data.SqlClient.SNI.dll
@@ -189,7 +203,7 @@ License URL: https://aka.ms/deprecateLicenseUrl
 Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://aka.ms/sqlclientproject
-Texts: [20] LICENSE.txt in the Microsoft.Data.SqlClient.SNI.runtime 6.0.2 package
+Texts: [30] LICENSE.txt in the Microsoft.Data.SqlClient.SNI.runtime 6.0.2 package
 
 Microsoft.Extensions.Caching.Abstractions 9.0.4
 Files: Microsoft.Extensions.Caching.Abstractions.dll
@@ -199,8 +213,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit f57e6dc747158ab7ade4e62a75a6750d16b771e8)
-Texts: [14] LICENSE.TXT in the Microsoft.Extensions.Caching.Abstractions 9.0.4 package
-       [16] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Caching.Abstractions 9.0.4 package
+Texts: [15] LICENSE.TXT in the Microsoft.Extensions.Caching.Abstractions 9.0.4 package
+       [26] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Caching.Abstractions 9.0.4 package
 
 Microsoft.Extensions.Caching.Memory 9.0.4
 Files: Microsoft.Extensions.Caching.Memory.dll
@@ -210,8 +224,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit f57e6dc747158ab7ade4e62a75a6750d16b771e8)
-Texts: [14] LICENSE.TXT in the Microsoft.Extensions.Caching.Memory 9.0.4 package
-       [16] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Caching.Memory 9.0.4 package
+Texts: [15] LICENSE.TXT in the Microsoft.Extensions.Caching.Memory 9.0.4 package
+       [26] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Caching.Memory 9.0.4 package
 
 Microsoft.Extensions.Configuration.Abstractions 10.0.1
 Files: Microsoft.Extensions.Configuration.Abstractions.dll
@@ -221,8 +235,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit fad253f51b461736dfd3cd9c15977bb7493becef)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Configuration.Abstractions 10.0.1 package
-       [14] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.configuration.abstractions/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Configuration.Abstractions 10.0.1 package
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.configuration.abstractions/LICENSE.TXT)
 
 Microsoft.Extensions.DependencyInjection.Abstractions 10.0.0
 Files: Microsoft.Extensions.DependencyInjection.Abstractions.dll
@@ -232,8 +246,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit b0f34d51fccc69fd334253924abd8d6853fad7aa)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.DependencyInjection.Abstractions 10.0.0 package
-       [14] https://github.com/dotnet/dotnet/blob/b0f34d51fccc69fd334253924abd8d6853fad7aa/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.dependencyinjection.abstractions/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.DependencyInjection.Abstractions 10.0.0 package
+       [15] https://github.com/dotnet/dotnet/blob/b0f34d51fccc69fd334253924abd8d6853fad7aa/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.dependencyinjection.abstractions/LICENSE.TXT)
 
 Microsoft.Extensions.Logging.Abstractions 10.0.0
 Files: Microsoft.Extensions.Logging.Abstractions.dll
@@ -243,8 +257,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit b0f34d51fccc69fd334253924abd8d6853fad7aa)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Logging.Abstractions 10.0.0 package
-       [14] https://github.com/dotnet/dotnet/blob/b0f34d51fccc69fd334253924abd8d6853fad7aa/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.logging.abstractions/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Logging.Abstractions 10.0.0 package
+       [15] https://github.com/dotnet/dotnet/blob/b0f34d51fccc69fd334253924abd8d6853fad7aa/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.logging.abstractions/LICENSE.TXT)
 
 Microsoft.Extensions.Options 9.0.4
 Files: Microsoft.Extensions.Options.dll
@@ -254,8 +268,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit f57e6dc747158ab7ade4e62a75a6750d16b771e8)
-Texts: [14] LICENSE.TXT in the Microsoft.Extensions.Options 9.0.4 package
-       [16] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Options 9.0.4 package
+Texts: [15] LICENSE.TXT in the Microsoft.Extensions.Options 9.0.4 package
+       [26] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Options 9.0.4 package
 
 Microsoft.Extensions.Primitives 10.0.1
 Files: Microsoft.Extensions.Primitives.dll
@@ -265,8 +279,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit fad253f51b461736dfd3cd9c15977bb7493becef)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Primitives 10.0.1 package
-       [14] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.primitives/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Primitives 10.0.1 package
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/microsoft.extensions.primitives/LICENSE.TXT)
 
 Microsoft.Identity.Client 4.61.3
 Files: Microsoft.Identity.Client.dll
@@ -276,8 +290,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://go.microsoft.com/fwlink/?linkid=844761
 Repository: https://github.com/AzureAD/microsoft-authentication-library-for-dotnet (commit 88df64013795d4e3716e1f677600f8164ffdb542)
-Texts: [22] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE (copied to bam/third-party/microsoft.identity.client/LICENSE)
-       [23] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identity.client/ThirdPartyNotice.txt)
+Texts: [32] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE (copied to bam/third-party/microsoft.identity.client/LICENSE)
+       [33] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identity.client/ThirdPartyNotice.txt)
 
 Microsoft.Identity.Client.Extensions.Msal 4.61.3
 Files: Microsoft.Identity.Client.Extensions.Msal.dll
@@ -287,8 +301,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://go.microsoft.com/fwlink/?linkid=844761
 Repository: https://github.com/AzureAD/microsoft-authentication-library-for-dotnet (commit 88df64013795d4e3716e1f677600f8164ffdb542)
-Texts: [22] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE (copied to bam/third-party/microsoft.identity.client.extensions.msal/LICENSE)
-       [23] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identity.client.extensions.msal/ThirdPartyNotice.txt)
+Texts: [32] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE (copied to bam/third-party/microsoft.identity.client.extensions.msal/LICENSE)
+       [33] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identity.client.extensions.msal/ThirdPartyNotice.txt)
 
 Microsoft.IdentityModel.Abstractions 7.5.0
 Files: Microsoft.IdentityModel.Abstractions.dll
@@ -298,8 +312,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/ThirdPartyNotice.txt)
 
 Microsoft.IdentityModel.JsonWebTokens 7.5.0
 Files: Microsoft.IdentityModel.JsonWebTokens.dll
@@ -309,8 +323,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.jsonwebtokens/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.jsonwebtokens/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.jsonwebtokens/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.jsonwebtokens/ThirdPartyNotice.txt)
 
 Microsoft.IdentityModel.Logging 7.5.0
 Files: Microsoft.IdentityModel.Logging.dll
@@ -320,8 +334,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.logging/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.logging/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.logging/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.logging/ThirdPartyNotice.txt)
 
 Microsoft.IdentityModel.Protocols 7.5.0
 Files: Microsoft.IdentityModel.Protocols.dll
@@ -331,8 +345,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.protocols/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.protocols/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.protocols/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.protocols/ThirdPartyNotice.txt)
 
 Microsoft.IdentityModel.Protocols.OpenIdConnect 7.5.0
 Files: Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
@@ -342,8 +356,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.protocols.openidconnect/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.protocols.openidconnect/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.protocols.openidconnect/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.protocols.openidconnect/ThirdPartyNotice.txt)
 
 Microsoft.IdentityModel.Tokens 7.5.0
 Files: Microsoft.IdentityModel.Tokens.dll
@@ -353,8 +367,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.tokens/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.tokens/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.tokens/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.tokens/ThirdPartyNotice.txt)
 
 Microsoft.SqlServer.Server 1.0.0
 Files: Microsoft.SqlServer.Server.dll
@@ -364,7 +378,7 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://aka.ms/sqlclientproject
 Repository: https://github.com/dotnet/sqlclient
-Texts: [18] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE (copied to bam/third-party/microsoft.sqlserver.server/LICENSE)
+Texts: [28] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE (copied to bam/third-party/microsoft.sqlserver.server/LICENSE)
 
 MongoDB.Bson 3.13.0
 Files: MongoDB.Bson.dll
@@ -374,8 +388,8 @@ Copyright: Copyright © 2010-present MongoDB Inc.
 Authors: MongoDB Inc.
 Project: https://www.mongodb.com/docs/drivers/csharp/
 Repository: https://github.com/mongodb/mongo-csharp-driver.git (commit 0f6c2b978ad14d38924a78f271875e148af4e053)
-Texts: [26] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md (copied to bam/third-party/mongodb.bson/LICENSE.md)
-       [27] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES (copied to bam/third-party/mongodb.bson/THIRD-PARTY-NOTICES)
+Texts: [36] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md (copied to bam/third-party/mongodb.bson/LICENSE.md)
+       [37] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES (copied to bam/third-party/mongodb.bson/THIRD-PARTY-NOTICES)
 
 MongoDB.Driver 3.13.0
 Files: MongoDB.Driver.dll
@@ -385,8 +399,9 @@ Copyright: Copyright © 2010-present MongoDB Inc.
 Authors: MongoDB Inc.
 Project: https://www.mongodb.com/docs/drivers/csharp/
 Repository: https://github.com/mongodb/mongo-csharp-driver.git (commit 0f6c2b978ad14d38924a78f271875e148af4e053)
-Texts: [26] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md (copied to bam/third-party/mongodb.driver/LICENSE.md)
-       [27] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES (copied to bam/third-party/mongodb.driver/THIRD-PARTY-NOTICES)
+Texts: [36] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md (copied to bam/third-party/mongodb.driver/LICENSE.md)
+       [38] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/src/MongoDB.Driver/Authentication/SaslPrepHelper.cs#L1-L30 (copied to bam/third-party/mongodb.driver/SaslPrep-notice.txt)
+       [37] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES (copied to bam/third-party/mongodb.driver/THIRD-PARTY-NOTICES)
 
 MySql.Data 9.5.0
 Files: MySql.Data.dll, runtimes/win-x64/native/comerr64.dll, runtimes/win-x64/native/gssapi64.dll, runtimes/win-x64/native/k5sprt64.dll, runtimes/win-x64/native/krb5_64.dll, runtimes/win-x64/native/krbcc64.dll
@@ -395,7 +410,7 @@ License URL: https://licenses.nuget.org/GPL-2.0-only%20WITH%20Universal-FOSS-exc
 Copyright: Copyright © 2004, 2025, Oracle and/or its affiliates.
 Authors: Oracle Corporation
 Project: https://dev.mysql.com/downloads/
-Texts: [28] LICENSE in the MySql.Data 9.5.0 package
+Texts: [39] LICENSE in the MySql.Data 9.5.0 package
 
 Newtonsoft.Json 13.0.4
 Files: Newtonsoft.Json.dll
@@ -405,7 +420,9 @@ Copyright: Copyright © James Newton-King 2008
 Authors: James Newton-King
 Project: https://www.newtonsoft.com/json
 Repository: https://github.com/JamesNK/Newtonsoft.Json (commit 4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a)
-Texts: [29] LICENSE.md in the Newtonsoft.Json 13.0.4 package
+Texts: [40] LICENSE.md in the Newtonsoft.Json 13.0.4 package
+       [41] https://github.com/JamesNK/Newtonsoft.Json/blob/4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a/Src/Newtonsoft.Json/Utilities/FeatureGuardAttribute.cs#L1-L2 (copied to bam/third-party/newtonsoft.json/dotnet-polyfill-notice.txt)
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/newtonsoft.json/dotnet-runtime-LICENSE.TXT)
 
 Newtonsoft.Json.Bson 1.0.3
 Files: Newtonsoft.Json.Bson.dll
@@ -415,7 +432,7 @@ Copyright: Copyright © James Newton-King 2017
 Authors: James Newton-King
 Project: http://www.newtonsoft.com/json
 Repository: https://github.com/JamesNK/Newtonsoft.Json.Bson (commit 094346563547d0b1828bd36daee59b8751f263a1)
-Texts: [30] LICENSE.md in the Newtonsoft.Json.Bson 1.0.3 package
+Texts: [42] LICENSE.md in the Newtonsoft.Json.Bson 1.0.3 package
 
 Npgsql 10.0.1
 Files: Npgsql.dll
@@ -425,7 +442,7 @@ Copyright: Copyright 2025 © The Npgsql Development Team
 Authors: Shay Rojansky,Nikita Kazmin,Brar Piening,Nino Floris,Yoh Deadfall,Austin Drenski,Emil Lenngren,Francisco Figueiredo Jr.,Kenji Uno
 Project: https://github.com/npgsql/npgsql
 Repository: https://github.com/npgsql/npgsql (commit 12d792ac2163596385152dcea5c68ba99769731f)
-Texts: [31] https://github.com/npgsql/npgsql/blob/12d792ac2163596385152dcea5c68ba99769731f/LICENSE (copied to bam/third-party/npgsql/LICENSE)
+Texts: [43] https://github.com/npgsql/npgsql/blob/12d792ac2163596385152dcea5c68ba99769731f/LICENSE (copied to bam/third-party/npgsql/LICENSE)
 
 Oracle.ManagedDataAccess.Core 23.26.0
 Files: Oracle.ManagedDataAccess.dll
@@ -434,8 +451,8 @@ License URL: https://aka.ms/deprecateLicenseUrl
 Copyright: Copyright © 2025, Oracle and/or its affiliates
 Authors: Oracle
 Project: https://www.oracle.com/database/technologies/appdev/dotnet.html
-Texts: [32] info.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
-       [33] LICENSE.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
+Texts: [44] info.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
+       [45] LICENSE.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
 
 SharpCompress 0.48.1
 Files: SharpCompress.dll
@@ -445,8 +462,18 @@ Copyright: Copyright (c) 2025 Adam Hathcock
 Authors: Adam Hathcock
 Project: https://github.com/adamhathcock/sharpcompress
 Repository: https://github.com/adamhathcock/sharpcompress (commit 063e0daa150c1ff0241678d630f4e67c12b1e4aa)
-Texts: [34] README.md in the SharpCompress 0.48.1 package
-       [35] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt (copied to bam/third-party/sharpcompress/LICENSE.txt)
+Texts: [46] README.md in the SharpCompress 0.48.1 package
+       [47] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/ADC/ADCBase.cs#L1-L25 (copied to bam/third-party/sharpcompress/ADC-notice.txt)
+       [5] https://www.apache.org/licenses/LICENSE-2.0.txt (copied to bam/third-party/sharpcompress/Apache-LICENSE-2.0.txt)
+       [48] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate64/InflaterManaged.cs#L1-L27 (copied to bam/third-party/sharpcompress/Deflate64-notice.txt)
+       [20] https://github.com/haf/DotNetZip.Semverd/blob/8d8ad1857ac98c8eb6f548f7b044facdf5952d3f/LICENSE (copied to bam/third-party/sharpcompress/DotNetZip-LICENSE)
+       [49] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate/Zlib.cs#L1-L63 (copied to bam/third-party/sharpcompress/DotNetZip-zlib-notice.txt)
+       [50] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt (copied to bam/third-party/sharpcompress/LICENSE.txt)
+       [51] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Algorithms/Adler32.cs#L1-L2 (copied to bam/third-party/sharpcompress/SixLabors-notice.txt)
+       [52] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/reference/unrar/license.txt (copied to bam/third-party/sharpcompress/UnRAR-license.txt)
+       [53] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/BZip2/CBZip2InputStream.cs#L10-L24 (copied to bam/third-party/sharpcompress/bzip2-notice.txt)
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/sharpcompress/dotnet-runtime-LICENSE.TXT)
+       [54] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Rar/UnpackV1/Unpack15.cs#L1-L8 (copied to bam/third-party/sharpcompress/junrar-notice.txt)
 
 Snappier 1.3.1
 Files: Snappier.dll
@@ -456,7 +483,10 @@ Copyright: Copyright 2011-2020, Google, Inc. and Snappier Authors
 Authors: btburnett3
 Project: https://brantburnett.github.io/Snappier/
 Repository: https://github.com/brantburnett/Snappier (commit 96b68fd6f46c5693c5670fda97334ab50d752ced)
-Texts: [36] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/COPYING.txt (copied to bam/third-party/snappier/COPYING.txt)
+Texts: [5] https://www.apache.org/licenses/LICENSE-2.0.txt (copied to bam/third-party/snappier/Apache-LICENSE-2.0.txt)
+       [55] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/COPYING.txt (copied to bam/third-party/snappier/COPYING.txt)
+       [56] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/Snappier/Internal/VarIntEncoding.WriteFast.cs#L120-L137 (copied to bam/third-party/snappier/Couchbase-notice.txt)
+       [57] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/Snappier/Internal/VarIntEncoding.WriteFast.cs#L8-L11 (copied to bam/third-party/snappier/Couchbase-port-note.txt)
 
 Stub.System.Data.SQLite.Core.NetStandard 1.0.119
 Files: System.Data.SQLite.dll, runtimes/linux-x64/native/SQLite.Interop.dll, runtimes/osx-x64/native/SQLite.Interop.dll, runtimes/win-x64/native/SQLite.Interop.dll, runtimes/win-x86/native/SQLite.Interop.dll
@@ -465,7 +495,7 @@ License URL: https://www.sqlite.org/copyright.html
 Copyright: Copyright © 2004-2008 Hipp, Wyrick & Company, Inc.
 Authors: SQLite Development Team
 Project: https://system.data.sqlite.org/
-Texts: [37] https://github.com/sqlite/sqlite/blob/8a76202d64b84b0fb2a4f28b7b7e228b3fd328a0/LICENSE.md (copied to bam/third-party/stub.system.data.sqlite.core.netstandard/LICENSE.md)
+Texts: [58] https://github.com/sqlite/sqlite/blob/8a76202d64b84b0fb2a4f28b7b7e228b3fd328a0/LICENSE.md (copied to bam/third-party/stub.system.data.sqlite.core.netstandard/LICENSE.md)
 
 System.ClientModel 1.0.0
 Files: System.ClientModel.dll
@@ -486,8 +516,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit fad253f51b461736dfd3cd9c15977bb7493becef)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the System.Configuration.ConfigurationManager 10.0.1 package
-       [14] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/system.configuration.configurationmanager/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the System.Configuration.ConfigurationManager 10.0.1 package
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/system.configuration.configurationmanager/LICENSE.TXT)
 
 System.Diagnostics.EventLog 10.0.1
 Files: System.Diagnostics.EventLog.dll, runtimes/win/lib/net10.0/System.Diagnostics.EventLog.Messages.dll, runtimes/win/lib/net10.0/System.Diagnostics.EventLog.dll
@@ -497,8 +527,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit fad253f51b461736dfd3cd9c15977bb7493becef)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the System.Diagnostics.EventLog 10.0.1 package
-       [14] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/system.diagnostics.eventlog/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the System.Diagnostics.EventLog 10.0.1 package
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/system.diagnostics.eventlog/LICENSE.TXT)
 
 System.Diagnostics.PerformanceCounter 8.0.0
 Files: System.Diagnostics.PerformanceCounter.dll, runtimes/win/lib/net8.0/System.Diagnostics.PerformanceCounter.dll
@@ -508,8 +538,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit 5535e31a712343a63f5d7d796cd874e563e5ac14)
-Texts: [14] LICENSE.TXT in the System.Diagnostics.PerformanceCounter 8.0.0 package
-       [38] THIRD-PARTY-NOTICES.TXT in the System.Diagnostics.PerformanceCounter 8.0.0 package
+Texts: [15] LICENSE.TXT in the System.Diagnostics.PerformanceCounter 8.0.0 package
+       [59] THIRD-PARTY-NOTICES.TXT in the System.Diagnostics.PerformanceCounter 8.0.0 package
 
 System.DirectoryServices.Protocols 8.0.2
 Files: System.DirectoryServices.Protocols.dll, runtimes/linux/lib/net8.0/System.DirectoryServices.Protocols.dll, runtimes/osx/lib/net8.0/System.DirectoryServices.Protocols.dll, runtimes/win/lib/net8.0/System.DirectoryServices.Protocols.dll
@@ -519,8 +549,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit 77545d6fd5ca79bc08198fd6d8037c14843f14ad)
-Texts: [14] LICENSE.TXT in the System.DirectoryServices.Protocols 8.0.2 package
-       [39] THIRD-PARTY-NOTICES.TXT in the System.DirectoryServices.Protocols 8.0.2 package
+Texts: [15] LICENSE.TXT in the System.DirectoryServices.Protocols 8.0.2 package
+       [60] THIRD-PARTY-NOTICES.TXT in the System.DirectoryServices.Protocols 8.0.2 package
 
 System.IdentityModel.Tokens.Jwt 7.5.0
 Files: System.IdentityModel.Tokens.Jwt.dll
@@ -530,8 +560,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
 Repository: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (commit afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495)
-Texts: [24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/system.identitymodel.tokens.jwt/LICENSE.txt)
-       [25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/system.identitymodel.tokens.jwt/ThirdPartyNotice.txt)
+Texts: [34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/system.identitymodel.tokens.jwt/LICENSE.txt)
+       [35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/system.identitymodel.tokens.jwt/ThirdPartyNotice.txt)
 
 System.Memory.Data 1.0.2
 Files: System.Memory.Data.dll
@@ -542,7 +572,7 @@ Authors: Microsoft
 Project: https://github.com/Azure/azure-sdk-for-net/blob/System.Memory.Data_1.0.2/sdk/core/System.Memory.Data/README.md
 Repository: https://github.com/Azure/azure-sdk-for-net (commit 7e3cf643977591e9041f4c628fd4d28237398e0b)
 Texts: [1] https://github.com/Azure/azure-sdk-for-net/blob/7e3cf643977591e9041f4c628fd4d28237398e0b/LICENSE.txt (copied to bam/third-party/system.memory.data/LICENSE.txt)
-       [40] https://github.com/Azure/azure-sdk-for-net/blob/7e3cf643977591e9041f4c628fd4d28237398e0b/NOTICE.txt (copied to bam/third-party/system.memory.data/NOTICE.txt)
+       [61] https://github.com/Azure/azure-sdk-for-net/blob/7e3cf643977591e9041f4c628fd4d28237398e0b/NOTICE.txt (copied to bam/third-party/system.memory.data/NOTICE.txt)
 
 System.Security.Cryptography.Pkcs 10.0.15
 Files: System.Security.Cryptography.Pkcs.dll, runtimes/win/lib/net10.0/System.Security.Cryptography.Pkcs.dll
@@ -552,8 +582,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit 8e0f8ed2312954727f8919d7d1c2f78b483b4ee7)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the System.Security.Cryptography.Pkcs 10.0.15 package
-       [14] https://github.com/dotnet/dotnet/blob/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/runtime/LICENSE.TXT (copied to bam/third-party/system.security.cryptography.pkcs/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the System.Security.Cryptography.Pkcs 10.0.15 package
+       [15] https://github.com/dotnet/dotnet/blob/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/runtime/LICENSE.TXT (copied to bam/third-party/system.security.cryptography.pkcs/LICENSE.TXT)
 
 System.Security.Cryptography.ProtectedData 10.0.1
 Files: System.Security.Cryptography.ProtectedData.dll
@@ -563,8 +593,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/dotnet (commit fad253f51b461736dfd3cd9c15977bb7493becef)
-Texts: [21] THIRD-PARTY-NOTICES.TXT in the System.Security.Cryptography.ProtectedData 10.0.1 package
-       [14] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/system.security.cryptography.protecteddata/LICENSE.TXT)
+Texts: [31] THIRD-PARTY-NOTICES.TXT in the System.Security.Cryptography.ProtectedData 10.0.1 package
+       [15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/system.security.cryptography.protecteddata/LICENSE.TXT)
 
 System.Security.Permissions 8.0.0
 Files: System.Security.Permissions.dll
@@ -574,8 +604,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit 5535e31a712343a63f5d7d796cd874e563e5ac14)
-Texts: [14] LICENSE.TXT in the System.Security.Permissions 8.0.0 package
-       [38] THIRD-PARTY-NOTICES.TXT in the System.Security.Permissions 8.0.0 package
+Texts: [15] LICENSE.TXT in the System.Security.Permissions 8.0.0 package
+       [59] THIRD-PARTY-NOTICES.TXT in the System.Security.Permissions 8.0.0 package
 
 System.Windows.Extensions 8.0.0
 Files: System.Windows.Extensions.dll, runtimes/win/lib/net8.0/System.Windows.Extensions.dll
@@ -585,8 +615,8 @@ Copyright: © Microsoft Corporation. All rights reserved.
 Authors: Microsoft
 Project: https://dot.net/
 Repository: https://github.com/dotnet/runtime (commit 5535e31a712343a63f5d7d796cd874e563e5ac14)
-Texts: [14] LICENSE.TXT in the System.Windows.Extensions 8.0.0 package
-       [38] THIRD-PARTY-NOTICES.TXT in the System.Windows.Extensions 8.0.0 package
+Texts: [15] LICENSE.TXT in the System.Windows.Extensions 8.0.0 package
+       [59] THIRD-PARTY-NOTICES.TXT in the System.Windows.Extensions 8.0.0 package
 
 YamlDotNet 18.1.2
 Files: YamlDotNet.dll
@@ -596,8 +626,10 @@ Copyright: Copyright (c) Antoine Aubry and contributors
 Authors: Antoine Aubry
 Project: https://github.com/aaubry/YamlDotNet/wiki
 Repository: https://github.com/aaubry/YamlDotNet (commit 96e95091cd4f554fe0e6b5adfdd78032aed87272)
-Texts: [41] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE-libyaml (copied to bam/third-party/yamldotnet/LICENSE-libyaml)
-       [42] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE.txt (copied to bam/third-party/yamldotnet/LICENSE.txt)
+Texts: [62] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE-libyaml (copied to bam/third-party/yamldotnet/LICENSE-libyaml)
+       [63] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE.txt (copied to bam/third-party/yamldotnet/LICENSE.txt)
+       [15] https://github.com/dotnet/aspnetcore/blob/2f1db20456007c9515068a35a65afdf99af70bc6/LICENSE.txt (copied to bam/third-party/yamldotnet/aspnetcore-LICENSE.txt)
+       [64] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/YamlDotNet/Core/ObjectPool/DefaultObjectPool.cs#L23-L25 (copied to bam/third-party/yamldotnet/aspnetcore-ObjectPool-notice.txt)
 
 YUICompressor.NET 3.1.0
 Files: Yahoo.Yui.Compressor.dll
@@ -607,7 +639,7 @@ Copyright: 2008
 Authors: Pure Krome and freeranger
 Project: https://github.com/YUICompressor-NET/YUICompressor.NET
 Repository: https://github.com/YUICompressor-NET/YUICompressor.NET (commit d6e22a17638a1321cd31fa5c3fb24b1d305d27d3)
-Texts: [43] LICENSE.txt in the YUICompressor.NET 3.1.0 package
+Texts: [65] LICENSE.txt in the YUICompressor.NET 3.1.0 package
 
 ZstdSharp.Port 0.8.6
 Files: ZstdSharp.dll
@@ -617,7 +649,7 @@ Copyright: Copyright Oleg Stepanischev 2025
 Authors: Oleg Stepanischev
 Project: https://github.com/oleg-st/ZstdSharp
 Repository: https://github.com/oleg-st/ZstdSharp.git (commit f475a7d4746d305094fbb09563cb0fcb167bec18)
-Texts: [44] https://github.com/oleg-st/ZstdSharp/blob/f475a7d4746d305094fbb09563cb0fcb167bec18/LICENSE (copied to bam/third-party/zstdsharp.port/LICENSE)
+Texts: [66] https://github.com/oleg-st/ZstdSharp/blob/f475a7d4746d305094fbb09563cb0fcb167bec18/LICENSE (copied to bam/third-party/zstdsharp.port/LICENSE)
 
 ====================================================================================================
 Texts
@@ -1175,7 +1207,194 @@ Enjoy!
    limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[6] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/LICENSE (copied to bam/third-party/dnsclient/LICENSE)
+[6] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/crypto/digests/Blake2b_X86.cs#L11-L34 (copied to bam/third-party/bouncycastle.cryptography/Blake2Fast-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+    // License from the original code created by Clinton Ingram (saucecontrol) for Blake2Fast 
+    // at https://github.com/saucecontrol/Blake2Fast. The code has been copied and modified.
+
+    // The MIT License
+
+    // Copyright(c) 2018-2021 Clinton Ingram
+
+    // Permission is hereby granted, free of charge, to any person obtaining a copy
+    // of this software and associated documentation files (the "Software"), to deal
+    // in the Software without restriction, including without limitation the rights
+    // to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    // copies of the Software, and to permit persons to whom the Software is
+    // furnished to do so, subject to the following conditions:
+
+    // The above copyright notice and this permission notice shall be included in
+    // all copies or substantial portions of the Software.
+
+    // THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    // IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    // FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    // AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+    // THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+[7] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/pqc/crypto/falcon/FalconCodec.cs#L9-L36 (copied to bam/third-party/bouncycastle.cryptography/Falcon-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+        /* 
+        * License from the reference C code (the code was copied then modified
+        * to function in C#):
+        * ==========================(LICENSE BEGIN)============================
+        *
+        * Copyright (c) 2017-2019  Falcon Project
+        *
+        * Permission is hereby granted, free of charge, to any person obtaining
+        * a copy of this software and associated documentation files (the
+        * "Software"), to deal in the Software without restriction, including
+        * without limitation the rights to use, copy, modify, merge, publish,
+        * distribute, sublicense, and/or sell copies of the Software, and to
+        * permit persons to whom the Software is furnished to do so, subject to
+        * the following conditions:
+        *
+        * The above copyright notice and this permission notice shall be
+        * included in all copies or substantial portions of the Software.
+        *
+        * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+        * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+        * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+        * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+        * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+        * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+        * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+        *
+        * ===========================(LICENSE END)=============================
+        */
+
+----------------------------------------------------------------------------------------------------
+[8] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/zlib/ZInputStream.cs#L1-L34 (copied to bam/third-party/bouncycastle.cryptography/JZlib-ZInputStream-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/*
+Copyright (c) 2001 Lapo Luchini.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+
+  2. Redistributions in binary form must reproduce the above copyright 
+     notice, this list of conditions and the following disclaimer in 
+     the documentation and/or other materials provided with the distribution.
+
+  3. The names of the authors may not be used to endorse or promote products
+     derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED ``AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS
+OR ANY CONTRIBUTORS TO THIS SOFTWARE BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+/*
+ * This program is based on zlib-1.1.3, so all credit should go authors
+ * Jean-loup Gailly(jloup@gzip.org) and Mark Adler(madler@alumni.caltech.edu)
+ * and contributors of zlib.
+ */
+/* This file is a port of jzlib v1.0.7, com.jcraft.jzlib.ZInputStream.java
+ */
+
+----------------------------------------------------------------------------------------------------
+[9] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/zlib/Deflate.cs#L2-L35 (copied to bam/third-party/bouncycastle.cryptography/JZlib-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/*
+ * $Id: Deflate.cs,v 1.2 2008-05-10 09:35:40 bouncy Exp $
+ *
+Copyright (c) 2000,2001,2002,2003 ymnk, JCraft,Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+
+  2. Redistributions in binary form must reproduce the above copyright 
+     notice, this list of conditions and the following disclaimer in 
+     the documentation and/or other materials provided with the distribution.
+
+  3. The names of the authors may not be used to endorse or promote products
+     derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED ``AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL JCRAFT,
+INC. OR ANY CONTRIBUTORS TO THIS SOFTWARE BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+/*
+ * This program is based on zlib-1.1.3, so all credit should go authors
+ * Jean-loup Gailly(jloup@gzip.org) and Mark Adler(madler@alumni.caltech.edu)
+ * and contributors of zlib.
+ */
+
+----------------------------------------------------------------------------------------------------
+[10] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/crypto/engines/SerpentEngineBase.cs#L127-L140 (copied to bam/third-party/bouncycastle.cryptography/Serpent-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+        /* Partially optimised Serpent S Box boolean functions derived  */
+        /* using a recursive descent analyser but without a full search */
+        /* of all subtrees. This set of S boxes is the result of work    */
+        /* by Sam Simpson and Brian Gladman using the spare time on a    */
+        /* cluster of high capacity servers to search for S boxes with    */
+        /* this customised search engine. There are now an average of    */
+        /* 15.375 terms    per S box.                                        */
+        /*                                                              */
+        /* Copyright:   Dr B. R Gladman (gladman@seven77.demon.co.uk)   */
+        /*                and Sam Simpson (s.simpson@mia.co.uk)            */
+        /*              17th December 1998                                */
+        /*                                                              */
+        /* We hereby give permission for information in this file to be */
+        /* used freely subject only to acknowledgement of its origin.    */
+
+----------------------------------------------------------------------------------------------------
+[11] https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/bzip2/CBZip2InputStream.cs#L1-L23 (copied to bam/third-party/bouncycastle.cryptography/bzip2-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements. See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+/*
+ * This package is based on the work done by Keiron Liddle, Aftex Software
+ * <keiron@aftexsw.com> to whom the Ant project is very grateful for his
+ * great code.
+ */
+
+----------------------------------------------------------------------------------------------------
+[12] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/LICENSE (copied to bam/third-party/dnsclient/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
                                  Apache License
@@ -1381,7 +1600,52 @@ Enjoy!
    limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[7] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/License.txt (copied to bam/third-party/ecmascript.net/License.txt)
+[13] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/src/DnsClient/Internal/StringBuilderObjectPool.cs#L33-L36 (copied to bam/third-party/dnsclient/ObjectPool-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+    /* copy of MS extensions object pool implementation minus disposable object pool
+     * because it does not support the targets this library supports and fixes some issues I have with my StringBuilderObjectPool
+     * Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
+     */
+
+----------------------------------------------------------------------------------------------------
+[14] https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/src/DnsClient/Interop/Linux/RowConfigReader.cs#L1-L3 (copied to bam/third-party/dnsclient/dotnet-RowConfigReader-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+----------------------------------------------------------------------------------------------------
+[15] https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT (copied to bam/third-party/dnsclient/dotnet-runtime-LICENSE.TXT)
+----------------------------------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+[16] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/License.txt (copied to bam/third-party/ecmascript.net/License.txt)
 ----------------------------------------------------------------------------------------------------
 
 BSD License: https://en.wikipedia.org/wiki/BSD_licenses
@@ -1415,7 +1679,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[8] https://www.mozilla.org/media/MPL/1.1/index.txt (copied to bam/third-party/ecmascript.net/MPL-1.1.txt)
+[17] https://www.mozilla.org/media/MPL/1.1/index.txt (copied to bam/third-party/ecmascript.net/MPL-1.1.txt)
 ----------------------------------------------------------------------------------------------------
 
                           MOZILLA PUBLIC LICENSE
@@ -1889,7 +2153,7 @@ EXHIBIT A -Mozilla Public License.
      Original Code Source Code for Your Modifications.]
 
 ----------------------------------------------------------------------------------------------------
-[9] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/src/EcmaScript.NET/Resources/LICENSE (copied to bam/third-party/ecmascript.net/Rhino-LICENSE)
+[18] https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/src/EcmaScript.NET/Resources/LICENSE (copied to bam/third-party/ecmascript.net/Rhino-LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 /* -*- Mode: java; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 4 -*-
@@ -1928,7 +2192,7 @@ EXHIBIT A -Mozilla Public License.
  * ***** END LICENSE BLOCK ***** */
 
 ----------------------------------------------------------------------------------------------------
-[10] license.txt in the FirebirdSql.Data.FirebirdClient 10.3.4 package
+[19] license.txt in the FirebirdSql.Data.FirebirdClient 10.3.4 package
 ----------------------------------------------------------------------------------------------------
 
 Initial Developer's Public License Version 1.0
@@ -2137,7 +2401,218 @@ All Rights Reserved.
 Contributor(s): ______________________________________. 
 
 ----------------------------------------------------------------------------------------------------
-[11] https://github.com/protocolbuffers/protobuf/blob/4fbd1111a292d04746c732573025e3251de0bb9c/LICENSE (copied to bam/third-party/google.protobuf/LICENSE)
+[20] https://github.com/haf/DotNetZip.Semverd/blob/8d8ad1857ac98c8eb6f548f7b044facdf5952d3f/LICENSE (copied to bam/third-party/firebirdsql.data.firebirdclient/DotNetZip-LICENSE)
+----------------------------------------------------------------------------------------------------
+
+Software Licenses that apply to the DotNetZip library and tools
+
+As DotNetZip includes work derived from other projects, you are required to comply with the terms and conditions for each of them. These licenses include BSD, Apache, and zlib.
+
+To use the software, you must accept the licenses. If you do not accept the licenses, do not use the software.
+
+Original intellectual property in DotNetZip is provided under the Ms-PL:
+    
+    Copyright (c) 2006 - 2011 Dino Chiesa 
+    Copyright (c) 2006, 2007, 2008, 2009 Dino Chiesa and Microsoft Corporation. 
+    
+    Microsoft Public License (Ms-PL)
+    
+    This license governs use of the accompanying software, the DotNetZip library ("the software"). If you use the software, you accept this license. If you do not accept the license, do not use the software.
+    
+    1. Definitions
+    
+    The terms "reproduce," "reproduction," "derivative works," and "distribution" have the same meaning here as under U.S. copyright law.
+    
+    A "contribution" is the original software, or any additions or changes to the software.
+    
+    A "contributor" is any person that distributes its contribution under this license.
+    
+    "Licensed patents" are a contributor's patent claims that read directly on its contribution.
+    
+    2. Grant of Rights
+    
+    (A) Copyright Grant- Subject to the terms of this license, including the license conditions and limitations in section 3, each contributor grants you a non-exclusive, worldwide, royalty-free copyright license to reproduce its contribution, prepare derivative works of its contribution, and distribute its contribution or any derivative works that you create.
+    
+    (B) Patent Grant- Subject to the terms of this license, including the license conditions and limitations in section 3, each contributor grants you a non-exclusive, worldwide, royalty-free license under its licensed patents to make, have made, use, sell, offer for sale, import, and/or otherwise dispose of its contribution in the software or derivative works of the contribution in the software.
+    
+    3. Conditions and Limitations
+    
+    (A) No Trademark License- This license does not grant you rights to use any contributors' name, logo, or trademarks.
+    
+    (B) If you bring a patent claim against any contributor over patents that you claim are infringed by the software, your patent license from such contributor to the software ends automatically.
+    
+    (C) If you distribute any portion of the software, you must retain all copyright, patent, trademark, and attribution notices that are present in the software.
+    
+    (D) If you distribute any portion of the software in source code form, you may do so only under this license by including a complete copy of this license with your distribution. If you distribute any portion of the software in compiled or object code form, you may only do so under a license that complies with this license.
+    
+    (E) The software is licensed "as-is." You bear the risk of using it. The contributors give no express warranties, guarantees or conditions. You may have additional consumer rights under your local laws which this license cannot change. To the extent permitted under your local laws, the contributors exclude the implied warranties of merchantability, fitness for a particular purpose and non-infringement. 
+
+--------------------------------------------------------------
+
+The managed ZLIB code included in Ionic.Zlib.dll and Ionic.Zip.dll is derived from jzlib.
+
+jzlib ( https://github.com/ymnk/jzlib ) is provided under a BSD-style (3 clause)
+
+    Copyright (c) 2000,2001,2002,2003 ymnk, JCraft, Inc.
+
+    Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+    1.	Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+    2.	Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+    3.	The names of the authors may not be used to endorse or promote products derived from this software without specific prior written permission.
+    THIS SOFTWARE IS PROVIDED ``AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL JCRAFT, INC. OR ANY CONTRIBUTORS TO THIS SOFTWARE BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------
+
+The jzlib library, itself, is a re-implementation of ZLIB v1.1.3 in pure Java.
+
+zlib is provided under the zlib license:
+
+    Copyright (C) 1995-2004 Jean-loup Gailly and Mark Adler
+    The ZLIB software is provided 'as-is', without any express or implied warranty.  In no event will the authors be held liable for any damages arising from the use of this software.
+    Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+    1.	The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required. 
+    2.	Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software. 
+    3.	This notice may not be removed or altered from any source distribution.
+      Jean-loup Gailly      jloup@gzip.org   Mark Adler      madler@alumni.caltech.edu
+
+--------------------------------------------------------------
+
+The managed BZIP2 code included in Ionic.BZip2.dll and Ionic.Zip.dll is modified code, based on Java code in the Apache commons compress library.
+
+Apache Commons Compress ( http://commons.apache.org/proper/commons-compress/ ) is provided under the Apache 2 license:
+    Apache Commons Compress
+    Copyright 2002-2014 The Apache Software Foundation
+
+    Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements.  See the NOTICE file distributed with this work for additional information regarding copyright ownership.  The ASF licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License.  You may obtain a copy of the License at
+    http://www.apache.org/licenses/LICENSE-2.0
+    Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the License for the specific language governing permissions and limitations under the License.
+
+Many thanks to Julian Seward for the original C implementation of BZip2 ( http://www.bzip.org/ ).
+
+--------------------------------------------------------------
+
+The managed Deflate64 code included  Ionic.Zip.dll is modified code, based on C# code in the .NET Core Libraries (CoreFX) (System.IO.Compression/DeflateManaged).
+
+Code is provided under MIT licence:
+
+	The MIT License (MIT)
+
+	Copyright (c) .NET Foundation and Contributors
+
+	All rights reserved.
+
+	Permission is hereby granted, free of charge, to any person obtaining a copy
+	of this software and associated documentation files (the "Software"), to deal
+	in the Software without restriction, including without limitation the rights
+	to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+	copies of the Software, and to permit persons to whom the Software is
+	furnished to do so, subject to the following conditions:
+
+	The above copyright notice and this permission notice shall be included in all
+	copies or substantial portions of the Software.
+
+	THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+	IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+	FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+	AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+	LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+	OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+	SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+[21] https://github.com/FirebirdSQL/NETProvider/blob/c6ad75a7f72bb32e1ef6ba65826c0cd554d208bb/src/FirebirdSql.Data.External/zlib/Zlib.cs#L1-L87 (copied to bam/third-party/firebirdsql.data.firebirdclient/DotNetZip-zlib-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Zlib.cs
+// ------------------------------------------------------------------
+//
+// Copyright (c) 2009-2011 Dino Chiesa and Microsoft Corporation.
+// All rights reserved.
+//
+// This code module is part of DotNetZip, a zipfile class library.
+//
+// ------------------------------------------------------------------
+//
+// This code is licensed under the Microsoft Public License.
+// See the file License.txt for the license details.
+// More info on: http://dotnetzip.codeplex.com
+//
+// ------------------------------------------------------------------
+//
+// Last Saved: <2011-August-03 19:52:28>
+//
+// ------------------------------------------------------------------
+//
+// This module defines classes for ZLIB compression and
+// decompression. This code is derived from the jzlib implementation of
+// zlib, but significantly modified.  The object model is not the same,
+// and many of the behaviors are new or different.  Nonetheless, in
+// keeping with the license for jzlib, the copyright to that code is
+// included below.
+//
+// ------------------------------------------------------------------
+//
+// The following notice applies to jzlib:
+//
+// Copyright (c) 2000,2001,2002,2003 ymnk, JCraft,Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+// 1. Redistributions of source code must retain the above copyright notice,
+// this list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright
+// notice, this list of conditions and the following disclaimer in
+// the documentation and/or other materials provided with the distribution.
+//
+// 3. The names of the authors may not be used to endorse or promote products
+// derived from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED ``AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES,
+// INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+// FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL JCRAFT,
+// INC. OR ANY CONTRIBUTORS TO THIS SOFTWARE BE LIABLE FOR ANY DIRECT, INDIRECT,
+// INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+// OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+// LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+// NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+// EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// -----------------------------------------------------------------------
+//
+// jzlib is based on zlib-1.1.3.
+//
+// The following notice applies to zlib:
+//
+// -----------------------------------------------------------------------
+//
+// Copyright (C) 1995-2004 Jean-loup Gailly and Mark Adler
+//
+//   The ZLIB software is provided 'as-is', without any express or implied
+//   warranty.  In no event will the authors be held liable for any damages
+//   arising from the use of this software.
+//
+//   Permission is granted to anyone to use this software for any purpose,
+//   including commercial applications, and to alter it and redistribute it
+//   freely, subject to the following restrictions:
+//
+//   1. The origin of this software must not be misrepresented; you must not
+//      claim that you wrote the original software. If you use this software
+//      in a product, an acknowledgment in the product documentation would be
+//      appreciated but is not required.
+//   2. Altered source versions must be plainly marked as such, and must not be
+//      misrepresented as being the original software.
+//   3. This notice may not be removed or altered from any source distribution.
+//
+//   Jean-loup Gailly jloup@gzip.org
+//   Mark Adler madler@alumni.caltech.edu
+//
+// -----------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+[22] https://github.com/protocolbuffers/protobuf/blob/4fbd1111a292d04746c732573025e3251de0bb9c/LICENSE (copied to bam/third-party/google.protobuf/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2008 Google Inc.  All rights reserved.
@@ -2174,7 +2649,7 @@ standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
 
 ----------------------------------------------------------------------------------------------------
-[12] https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/LICENSE (copied to bam/third-party/handlebars.net/LICENSE)
+[23] https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/LICENSE (copied to bam/third-party/handlebars.net/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -2200,7 +2675,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[13] https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE (copied to bam/third-party/k4os.compression.lz4/LICENSE)
+[24] https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE (copied to bam/third-party/k4os.compression.lz4/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 MIT License
@@ -2226,35 +2701,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[14] LICENSE.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
-----------------------------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) .NET Foundation and Contributors
-
-All rights reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-----------------------------------------------------------------------------------------------------
-[15] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
+[25] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.AsyncInterfaces 1.1.1 package
 ----------------------------------------------------------------------------------------------------
 
 .NET Core uses third-party libraries or other resources that may be
@@ -2634,7 +3081,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[16] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.Cryptography 9.0.4 package
+[26] THIRD-PARTY-NOTICES.TXT in the Microsoft.Bcl.Cryptography 9.0.4 package
 ----------------------------------------------------------------------------------------------------
 
 .NET Runtime uses third-party libraries or other resources that may be
@@ -4035,7 +4482,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[17] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt (copied to bam/third-party/microsoft.codeanalysis.common/THIRD-PARTY-NOTICES.txt)
+[27] https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt (copied to bam/third-party/microsoft.codeanalysis.common/THIRD-PARTY-NOTICES.txt)
 ----------------------------------------------------------------------------------------------------
 
 Roslyn uses third-party libraries or other resources that may be
@@ -4188,7 +4635,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[18] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE (copied to bam/third-party/microsoft.data.sqlclient/LICENSE)
+[28] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE (copied to bam/third-party/microsoft.data.sqlclient/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
     MIT License
@@ -4214,7 +4661,7 @@ DEALINGS IN THE SOFTWARE.
     SOFTWARE
 
 ----------------------------------------------------------------------------------------------------
-[19] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/NOTICE.txt (copied to bam/third-party/microsoft.data.sqlclient/NOTICE.txt)
+[29] https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/NOTICE.txt (copied to bam/third-party/microsoft.data.sqlclient/NOTICE.txt)
 ----------------------------------------------------------------------------------------------------
 
 NOTICES
@@ -4278,7 +4725,7 @@ IF YOU COMPLY WITH THESE LICENSE TERMS, YOU HAVE THE RIGHTS BELOW.
     It also applies even if Microsoft knew or should have known about the possibility of the damages. The above limitation or exclusion may not apply to you because your state or country may not allow the exclusion or limitation of incidental, consequential or other damages.
 
 ----------------------------------------------------------------------------------------------------
-[20] LICENSE.txt in the Microsoft.Data.SqlClient.SNI.runtime 6.0.2 package
+[30] LICENSE.txt in the Microsoft.Data.SqlClient.SNI.runtime 6.0.2 package
 ----------------------------------------------------------------------------------------------------
 
 MICROSOFT SOFTWARE LICENSE TERMS
@@ -4329,7 +4776,7 @@ IF YOU COMPLY WITH THESE LICENSE TERMS, YOU HAVE THE RIGHTS BELOW.
     It also applies even if Microsoft knew or should have known about the possibility of the damages. The above limitation or exclusion may not apply to you because your state or country may not allow the exclusion or limitation of incidental, consequential or other damages.
 
 ----------------------------------------------------------------------------------------------------
-[21] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Configuration.Abstractions 10.0.1 package
+[31] THIRD-PARTY-NOTICES.TXT in the Microsoft.Extensions.Configuration.Abstractions 10.0.1 package
 ----------------------------------------------------------------------------------------------------
 
 .NET Runtime uses third-party libraries or other resources that may be
@@ -5751,7 +6198,7 @@ NIST-developed software is expressly provided "AS IS." NIST MAKES NO WARRANTY OF
 You are solely responsible for determining the appropriateness of using and distributing the software and you assume all risks associated with its use, including but not limited to the risks and costs of program errors, compliance with applicable laws, damage to or loss of data, programs or equipment, and the unavailability or interruption of operation. This software is not intended to be used in any situation where a failure could cause risk of injury or damage to property. The software developed by NIST employees is not subject to copyright protection within the United States.
 
 ----------------------------------------------------------------------------------------------------
-[22] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE (copied to bam/third-party/microsoft.identity.client/LICENSE)
+[32] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE (copied to bam/third-party/microsoft.identity.client/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 MIT License
@@ -5777,7 +6224,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[23] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identity.client/ThirdPartyNotice.txt)
+[33] https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identity.client/ThirdPartyNotice.txt)
 ----------------------------------------------------------------------------------------------------
 
 THIRD PARTY SOFTWARE NOTICES AND INFORMATION
@@ -5814,7 +6261,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[24] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/LICENSE.txt)
+[34] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/LICENSE.txt)
 ----------------------------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -5840,7 +6287,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[25] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/ThirdPartyNotice.txt)
+[35] https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt (copied to bam/third-party/microsoft.identitymodel.abstractions/ThirdPartyNotice.txt)
 ----------------------------------------------------------------------------------------------------
 
 THIRD PARTY SOFTWARE NOTICES AND INFORMATION
@@ -6144,7 +6591,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[26] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md (copied to bam/third-party/mongodb.bson/LICENSE.md)
+[36] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md (copied to bam/third-party/mongodb.bson/LICENSE.md)
 ----------------------------------------------------------------------------------------------------
 
 Apache License
@@ -6350,7 +6797,7 @@ Apache License
    limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[27] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES (copied to bam/third-party/mongodb.bson/THIRD-PARTY-NOTICES)
+[37] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES (copied to bam/third-party/mongodb.bson/THIRD-PARTY-NOTICES)
 ----------------------------------------------------------------------------------------------------
 
 The MongoDB .NET Driver uses third-party libraries or other resources that may
@@ -6443,7 +6890,42 @@ https://github.com/mongodb/mongo-csharp-driver.
      limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[28] LICENSE in the MySql.Data 9.5.0 package
+[38] https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/src/MongoDB.Driver/Authentication/SaslPrepHelper.cs#L1-L30 (copied to bam/third-party/mongodb.driver/SaslPrep-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/* Original work:
+ *   Copyright 2017 Tom Bentley
+ * 
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *   
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *   
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ * 
+ * Modified work: 
+ *   Copyright 2018–present MongoDB Inc.
+ *
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *   
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *   
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+----------------------------------------------------------------------------------------------------
+[39] LICENSE in the MySql.Data 9.5.0 package
 ----------------------------------------------------------------------------------------------------
 
 Licensing Information User Manual
@@ -8715,7 +9197,7 @@ Written Offer for Source Code
        offers spare parts or customer support for that product model.
 
 ----------------------------------------------------------------------------------------------------
-[29] LICENSE.md in the Newtonsoft.Json 13.0.4 package
+[40] LICENSE.md in the Newtonsoft.Json 13.0.4 package
 ----------------------------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8740,7 +9222,14 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[30] LICENSE.md in the Newtonsoft.Json.Bson 1.0.3 package
+[41] https://github.com/JamesNK/Newtonsoft.Json/blob/4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a/Src/Newtonsoft.Json/Utilities/FeatureGuardAttribute.cs#L1-L2 (copied to bam/third-party/newtonsoft.json/dotnet-polyfill-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+----------------------------------------------------------------------------------------------------
+[42] LICENSE.md in the Newtonsoft.Json.Bson 1.0.3 package
 ----------------------------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8765,7 +9254,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[31] https://github.com/npgsql/npgsql/blob/12d792ac2163596385152dcea5c68ba99769731f/LICENSE (copied to bam/third-party/npgsql/LICENSE)
+[43] https://github.com/npgsql/npgsql/blob/12d792ac2163596385152dcea5c68ba99769731f/LICENSE (copied to bam/third-party/npgsql/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2002-2025, Npgsql
@@ -8787,7 +9276,7 @@ HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS,
 OR MODIFICATIONS.
 
 ----------------------------------------------------------------------------------------------------
-[32] info.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
+[44] info.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
 ----------------------------------------------------------------------------------------------------
 
 The following software may be included in Oracle Data Provider for .NET:
@@ -9088,7 +9577,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY KTH AND ITS CONTRIBUTORS "AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL KTH OR ITS CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[33] LICENSE.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
+[45] LICENSE.txt in the Oracle.ManagedDataAccess.Core 23.26.0 package
 ----------------------------------------------------------------------------------------------------
 
 Your use of this Program is governed by the Oracle Free Distribution, Hosting, and Use Terms and Conditions set forth below, unless you have received this Program (alone or as part of another Oracle product) under an Oracle license agreement (including but not limited to the Oracle Master Agreement), in which case your use of this Program is governed solely by such license agreement with Oracle.
@@ -9135,7 +9624,7 @@ Version 1.0
 Last updated:  28 June 2022
 
 ----------------------------------------------------------------------------------------------------
-[34] README.md in the SharpCompress 0.48.1 package
+[46] README.md in the SharpCompress 0.48.1 package
 ----------------------------------------------------------------------------------------------------
 
 # SharpCompress
@@ -9202,7 +9691,137 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[35] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt (copied to bam/third-party/sharpcompress/LICENSE.txt)
+[47] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/ADC/ADCBase.cs#L1-L25 (copied to bam/third-party/sharpcompress/ADC-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+//
+// ADC.cs
+//
+// Author:
+//       Natalia Portillo <claunia@claunia.com>
+//
+// Copyright (c) 2016 © Claunia.com
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+[48] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate64/InflaterManaged.cs#L1-L27 (copied to bam/third-party/sharpcompress/Deflate64-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+//
+//  zlib.h -- interface of the 'zlib' general purpose compression library
+//  version 1.2.1, November 17th, 2003
+//
+//  Copyright (C) 1995-2003 Jean-loup Gailly and Mark Adler
+//
+//  This software is provided 'as-is', without any express or implied
+//  warranty.  In no event will the authors be held liable for any damages
+//  arising from the use of this software.
+//
+//  Permission is granted to anyone to use this software for any purpose,
+//  including commercial applications, and to alter it and redistribute it
+//  freely, subject to the following restrictions:
+//
+//  1. The origin of this software must not be misrepresented; you must not
+//     claim that you wrote the original software. If you use this software
+//     in a product, an acknowledgment in the product documentation would be
+//     appreciated but is not required.
+//  2. Altered source versions must be plainly marked as such, and must not be
+//     misrepresented as being the original software.
+//  3. This notice may not be removed or altered from any source distribution.
+//
+//
+
+----------------------------------------------------------------------------------------------------
+[49] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate/Zlib.cs#L1-L63 (copied to bam/third-party/sharpcompress/DotNetZip-zlib-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Zlib.cs
+// ------------------------------------------------------------------
+//
+// Copyright (c) 2009 Dino Chiesa and Microsoft Corporation.
+// All rights reserved.
+//
+// This code module is part of DotNetZip, a zipfile class library.
+//
+// ------------------------------------------------------------------
+//
+// This code is licensed under the Microsoft Public License.
+// See the file License.txt for the license details.
+// More info on: http://dotnetzip.codeplex.com
+//
+// ------------------------------------------------------------------
+//
+// last saved (in emacs):
+// Time-stamp: <2009-November-07 05:26:55>
+//
+// ------------------------------------------------------------------
+//
+// This module defines classes for ZLIB compression and
+// decompression. This code is derived from the jzlib implementation of
+// zlib, but significantly modified.  The object model is not the same,
+// and many of the behaviors are new or different.  Nonetheless, in
+// keeping with the license for jzlib, the copyright to that code is
+// included below.
+//
+// ------------------------------------------------------------------
+//
+// Copyright (c) 2000,2001,2002,2003 ymnk, JCraft,Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+// 1. Redistributions of source code must retain the above copyright notice,
+// this list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright
+// notice, this list of conditions and the following disclaimer in
+// the documentation and/or other materials provided with the distribution.
+//
+// 3. The names of the authors may not be used to endorse or promote products
+// derived from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED ``AS IS'' AND ANY EXPRESSED OR IMPLIED WARRANTIES,
+// INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+// FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL JCRAFT,
+// INC. OR ANY CONTRIBUTORS TO THIS SOFTWARE BE LIABLE FOR ANY DIRECT, INDIRECT,
+// INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+// OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+// LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+// NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+// EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// -----------------------------------------------------------------------
+//
+// This program is based on zlib-1.1.3; credit to authors
+// Jean-loup Gailly(jloup@gzip.org) and Mark Adler(madler@alumni.caltech.edu)
+// and contributors of zlib.
+//
+// -----------------------------------------------------------------------
+
+----------------------------------------------------------------------------------------------------
+[50] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt (copied to bam/third-party/sharpcompress/LICENSE.txt)
 ----------------------------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -9228,7 +9847,94 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[36] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/COPYING.txt (copied to bam/third-party/snappier/COPYING.txt)
+[51] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Algorithms/Adler32.cs#L1-L2 (copied to bam/third-party/sharpcompress/SixLabors-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Copyright (c) Six Labors.
+// Licensed under the Apache License, Version 2.0.
+
+----------------------------------------------------------------------------------------------------
+[52] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/reference/unrar/license.txt (copied to bam/third-party/sharpcompress/UnRAR-license.txt)
+----------------------------------------------------------------------------------------------------
+
+ ******    *****   ******   UnRAR - free utility for RAR archives
+ **   **  **   **  **   **  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ ******   *******  ******    License for use and distribution of
+ **   **  **   **  **   **   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ **   **  **   **  **   **         FREE portable version
+                                   ~~~~~~~~~~~~~~~~~~~~~
+
+      The source code of UnRAR utility is freeware. This means:
+
+   1. All copyrights to RAR and the utility UnRAR are exclusively
+      owned by the author - Alexander Roshal.
+
+   2. UnRAR source code may be used in any software to handle
+      RAR archives without limitations free of charge, but cannot be
+      used to develop RAR (WinRAR) compatible archiver and to
+      re-create RAR compression algorithm, which is proprietary.
+      Distribution of modified UnRAR source code in separate form
+      or as a part of other software is permitted, provided that
+      full text of this paragraph, starting from "UnRAR source code"
+      words, is included in license, or in documentation if license
+      is not available, and in source code comments of resulting package.
+
+   3. The UnRAR utility may be freely distributed. It is allowed
+      to distribute UnRAR inside of other software packages.
+
+   4. THE RAR ARCHIVER AND THE UnRAR UTILITY ARE DISTRIBUTED "AS IS".
+      NO WARRANTY OF ANY KIND IS EXPRESSED OR IMPLIED.  YOU USE AT 
+      YOUR OWN RISK. THE AUTHOR WILL NOT BE LIABLE FOR DATA LOSS, 
+      DAMAGES, LOSS OF PROFITS OR ANY OTHER KIND OF LOSS WHILE USING
+      OR MISUSING THIS SOFTWARE.
+
+   5. Installing and using the UnRAR utility signifies acceptance of
+      these terms and conditions of the license.
+
+   6. If you don't agree with terms of the license you must remove
+      UnRAR files from your storage devices and cease to use the
+      utility.
+
+      Thank you for your interest in RAR and UnRAR.
+
+
+                                            Alexander L. Roshal
+
+----------------------------------------------------------------------------------------------------
+[53] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/BZip2/CBZip2InputStream.cs#L10-L24 (copied to bam/third-party/sharpcompress/bzip2-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/*
+ * Copyright 2001,2004-2005 The Apache Software Foundation
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+----------------------------------------------------------------------------------------------------
+[54] https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Rar/UnpackV1/Unpack15.cs#L1-L8 (copied to bam/third-party/sharpcompress/junrar-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/*
+* Copyright (c) 2007 innoSysTec (R) GmbH, Germany. All rights reserved.
+* Original author: Edmund Wagner
+* Creation date: 21.06.2007
+*
+* the unrar licence applies to all junrar source and binary distributions
+* you are not allowed to use this source to re-create the RAR compression algorithm
+*/
+
+----------------------------------------------------------------------------------------------------
+[55] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/COPYING.txt (copied to bam/third-party/snappier/COPYING.txt)
 ----------------------------------------------------------------------------------------------------
 
 Copyright 2011-2024, Google, Inc. and Snappier Authors.
@@ -9287,7 +9993,39 @@ Some of the benchmark data in testdata/ is licensed differently:
    (http://www.gutenberg.org/ebooks/53).
 
 ----------------------------------------------------------------------------------------------------
-[37] https://github.com/sqlite/sqlite/blob/8a76202d64b84b0fb2a4f28b7b7e228b3fd328a0/LICENSE.md (copied to bam/third-party/stub.system.data.sqlite.core.netstandard/LICENSE.md)
+[56] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/Snappier/Internal/VarIntEncoding.WriteFast.cs#L120-L137 (copied to bam/third-party/snappier/Couchbase-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+/* ************************************************************
+*
+*    @author Couchbase <info@couchbase.com>
+*    @copyright 2021 Couchbase, Inc.
+*
+*    Licensed under the Apache License, Version 2.0 (the "License");
+*    you may not use this file except in compliance with the License.
+*    You may obtain a copy of the License at
+*
+*        http://www.apache.org/licenses/LICENSE-2.0
+*
+*    Unless required by applicable law or agreed to in writing, software
+*    distributed under the License is distributed on an "AS IS" BASIS,
+*    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+*    See the License for the specific language governing permissions and
+*    limitations under the License.
+*
+* ************************************************************/
+
+----------------------------------------------------------------------------------------------------
+[57] https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/Snappier/Internal/VarIntEncoding.WriteFast.cs#L8-L11 (copied to bam/third-party/snappier/Couchbase-port-note.txt)
+----------------------------------------------------------------------------------------------------
+
+/*
+ * This file is ported from https://github.com/couchbase/couchbase-net-client/blob/c10fe9ef09beadb8512f696d764b7a770429e641/src/Couchbase/Core/Utils/Leb128.cs
+ * and therefore retains a Couchbase copyright.
+ **/
+
+----------------------------------------------------------------------------------------------------
+[58] https://github.com/sqlite/sqlite/blob/8a76202d64b84b0fb2a4f28b7b7e228b3fd328a0/LICENSE.md (copied to bam/third-party/stub.system.data.sqlite.core.netstandard/LICENSE.md)
 ----------------------------------------------------------------------------------------------------
 
 License Information
@@ -9377,7 +10115,7 @@ If you unpack this source repository and then run the command above, what
 is left will be 100% public domain.
 
 ----------------------------------------------------------------------------------------------------
-[38] THIRD-PARTY-NOTICES.TXT in the System.Diagnostics.PerformanceCounter 8.0.0 package
+[59] THIRD-PARTY-NOTICES.TXT in the System.Diagnostics.PerformanceCounter 8.0.0 package
 ----------------------------------------------------------------------------------------------------
 
 .NET Runtime uses third-party libraries or other resources that may be
@@ -10654,7 +11392,7 @@ Available at
 https://github.com/SixLabors/ImageSharp/blob/f4f689ce67ecbcc35cebddba5aacb603e6d1068a/LICENSE
 
 ----------------------------------------------------------------------------------------------------
-[39] THIRD-PARTY-NOTICES.TXT in the System.DirectoryServices.Protocols 8.0.2 package
+[60] THIRD-PARTY-NOTICES.TXT in the System.DirectoryServices.Protocols 8.0.2 package
 ----------------------------------------------------------------------------------------------------
 
 .NET Runtime uses third-party libraries or other resources that may be
@@ -11931,7 +12669,7 @@ Available at
 https://github.com/SixLabors/ImageSharp/blob/f4f689ce67ecbcc35cebddba5aacb603e6d1068a/LICENSE
 
 ----------------------------------------------------------------------------------------------------
-[40] https://github.com/Azure/azure-sdk-for-net/blob/7e3cf643977591e9041f4c628fd4d28237398e0b/NOTICE.txt (copied to bam/third-party/system.memory.data/NOTICE.txt)
+[61] https://github.com/Azure/azure-sdk-for-net/blob/7e3cf643977591e9041f4c628fd4d28237398e0b/NOTICE.txt (copied to bam/third-party/system.memory.data/NOTICE.txt)
 ----------------------------------------------------------------------------------------------------
 
 NOTICES AND INFORMATION
@@ -12166,7 +12904,7 @@ The attached notices are provided for information only.
    limitations under the License.
 
 ----------------------------------------------------------------------------------------------------
-[41] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE-libyaml (copied to bam/third-party/yamldotnet/LICENSE-libyaml)
+[62] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE-libyaml (copied to bam/third-party/yamldotnet/LICENSE-libyaml)
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2006 Kirill Simonov
@@ -12190,7 +12928,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[42] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE.txt (copied to bam/third-party/yamldotnet/LICENSE.txt)
+[63] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE.txt (copied to bam/third-party/yamldotnet/LICENSE.txt)
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2008, 2009, 2010, 2011, 2012, 2013, 2014 Antoine Aubry and contributors
@@ -12214,7 +12952,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-[43] LICENSE.txt in the YUICompressor.NET 3.1.0 package
+[64] https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/YamlDotNet/Core/ObjectPool/DefaultObjectPool.cs#L23-L25 (copied to bam/third-party/yamldotnet/aspnetcore-ObjectPool-notice.txt)
+----------------------------------------------------------------------------------------------------
+
+// Adapted from https://github.com/dotnet/aspnetcore/blob/2f1db20456007c9515068a35a65afdf99af70bc6/src/ObjectPool/src/DefaultObjectPool.cs which is
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+----------------------------------------------------------------------------------------------------
+[65] LICENSE.txt in the YUICompressor.NET 3.1.0 package
 ----------------------------------------------------------------------------------------------------
 
 Copyright (c) 2008 - 2012, Pure Krome
@@ -12231,7 +12977,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ----------------------------------------------------------------------------------------------------
-[44] https://github.com/oleg-st/ZstdSharp/blob/f475a7d4746d305094fbb09563cb0fcb167bec18/LICENSE (copied to bam/third-party/zstdsharp.port/LICENSE)
+[66] https://github.com/oleg-st/ZstdSharp/blob/f475a7d4746d305094fbb09563cb0fcb167bec18/LICENSE (copied to bam/third-party/zstdsharp.port/LICENSE)
 ----------------------------------------------------------------------------------------------------
 
 MIT License

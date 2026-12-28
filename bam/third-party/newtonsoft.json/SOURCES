@@ -1,0 +1,8 @@
+# <file> <where it was copied from>. The package's own LICENSE.md is in the package. dotnet-polyfill-notice.txt is the
+# .NET Foundation notice on the attribute polyfills compiled into its net6.0 dll (FeatureGuardAttribute,
+# FeatureSwitchDefinitionAttribute, RequiresDynamicCodeAttribute), copied verbatim from the source at the commit the
+# nuspec names; dotnet-runtime-LICENSE.TXT is the .NET runtime's MIT license (src/runtime in dotnet/dotnet, at the commit
+# the 10.0.1 .NET packages name), which that notice refers to (bamtk#573).
+version 13.0.4
+dotnet-polyfill-notice.txt https://github.com/JamesNK/Newtonsoft.Json/blob/4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a/Src/Newtonsoft.Json/Utilities/FeatureGuardAttribute.cs#L1-L2
+dotnet-runtime-LICENSE.TXT https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT

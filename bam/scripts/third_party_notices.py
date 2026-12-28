@@ -65,6 +65,25 @@ PACKAGE_SKIPPED_TEXTS = {
     "microsoft.codeanalysis.common": {"ThirdPartyNotices.rtf": "RTF"},
     "microsoft.codeanalysis.csharp": {"ThirdPartyNotices.rtf": "RTF"},
 }
+# Committed texts under bam/third-party/<id>/ that must stay, by package id: notices for third-party code compiled into
+# the package's dll, found in its source rather than in the package. Each must exist, so deleting one (with its SOURCES
+# line) fails instead of passing quietly.
+REQUIRED_COMMITTED_TEXTS = {
+    "bouncycastle.cryptography": ("Apache-LICENSE-2.0.txt", "bzip2-notice.txt", "Falcon-notice.txt",
+                                  "JZlib-notice.txt", "JZlib-ZInputStream-notice.txt", "Blake2Fast-notice.txt",
+                                  "Serpent-notice.txt"),
+    "sharpcompress": ("DotNetZip-zlib-notice.txt", "DotNetZip-LICENSE", "bzip2-notice.txt", "Apache-LICENSE-2.0.txt",
+                      "SixLabors-notice.txt", "ADC-notice.txt", "junrar-notice.txt", "UnRAR-license.txt",
+                      "Deflate64-notice.txt", "dotnet-runtime-LICENSE.TXT"),
+    "firebirdsql.data.firebirdclient": ("DotNetZip-zlib-notice.txt", "DotNetZip-LICENSE"),
+    "snappier": ("Couchbase-port-note.txt", "Couchbase-notice.txt", "Apache-LICENSE-2.0.txt"),
+    "yamldotnet": ("aspnetcore-ObjectPool-notice.txt", "aspnetcore-LICENSE.txt"),
+    "handlebars.net": ("dotnet-DictionarySlim-notice.txt", "dotnet-runtime-LICENSE.TXT"),
+    "newtonsoft.json": ("dotnet-polyfill-notice.txt", "dotnet-runtime-LICENSE.TXT"),
+    "mongodb.driver": ("SaslPrep-notice.txt",),
+    "dnsclient": ("ObjectPool-notice.txt", "dotnet-RowConfigReader-notice.txt", "Apache-LICENSE-2.0.txt",
+                  "dotnet-runtime-LICENSE.TXT"),
+}
 # Texts that hold the package's own license under a notice-like name, by package id. Empty today.
 OWN_LICENSE_IN = {}
 SKIP_DIRS = ("lib/", "ref/", "runtimes/", "build/", "buildtransitive/", "analyzers/", "contentfiles/", "tools/")
@@ -244,7 +263,13 @@ def is_own_license(key, relative):
 def committed_texts(package, texts_root):
     key = package.name.lower()
     folder = os.path.join(texts_root, key)
-    if not os.path.isdir(folder):
+    required = REQUIRED_COMMITTED_TEXTS.get(key, ())
+    present = os.listdir(folder) if os.path.isdir(folder) else []
+    missing = [name for name in required if name not in present]
+    if missing:
+        fail(f"{package.name} {package.version} needs " + ", ".join(missing) + f" under bam/third-party/{key}/ "
+             f"(REQUIRED_COMMITTED_TEXTS)")
+    if not present:
         return []
     sources_path = os.path.join(folder, "SOURCES")
     if not os.path.isfile(sources_path):

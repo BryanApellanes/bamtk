@@ -1,5 +1,10 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# dotnet-DictionarySlim-notice.txt is the .NET Foundation notice on the DictionarySlim code compiled into the
+# dll, copied verbatim from the source at the same commit; dotnet-runtime-LICENSE.TXT is the .NET runtime's MIT license
+# (src/runtime in dotnet/dotnet, at the commit the 10.0.1 .NET packages name), which that notice refers to.
 version 2.1.6
 LICENSE https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/LICENSE
+dotnet-DictionarySlim-notice.txt https://github.com/Handlebars-Net/Handlebars.Net/blob/9cf16727d3acc2efa6ab180e8f8a90c2e2b301ee/source/Handlebars/Collections/DictionarySlim.cs#L1-L3
+dotnet-runtime-LICENSE.TXT https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT

@@ -1,5 +1,13 @@
 # <file> <where it was copied from>. The package's README.md says it "includes a modified Bzip2 library, which is
-# licensed under the Apache Software License, Version 2.0", and links http://www.apache.org/licenses/. This is that
-# license's text, copied on 2026-12-27 (the URL isn't versioned; the text is the fixed Apache License 2.0) (bamtk#573).
+# licensed under the Apache Software License, Version 2.0", and links http://www.apache.org/licenses/. Apache-LICENSE-2.0.txt
+# is that license's text, copied on 2026-12-27 (the URL isn't versioned; the text is the fixed Apache License 2.0).
+# The *-notice.txt files are the license headers of third-party code compiled into the dll, copied verbatim (whole
+# lines, comment markers kept) from the source at the commit the nuspec names, at the lines in each URL (bamtk#573).
 version 2.6.2
 Apache-LICENSE-2.0.txt https://www.apache.org/licenses/LICENSE-2.0.txt
+bzip2-notice.txt https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/bzip2/CBZip2InputStream.cs#L1-L23
+Falcon-notice.txt https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/pqc/crypto/falcon/FalconCodec.cs#L9-L36
+JZlib-notice.txt https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/zlib/Deflate.cs#L2-L35
+JZlib-ZInputStream-notice.txt https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/util/zlib/ZInputStream.cs#L1-L34
+Blake2Fast-notice.txt https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/crypto/digests/Blake2b_X86.cs#L11-L34
+Serpent-notice.txt https://github.com/bcgit/bc-csharp/blob/b4f2f6ad76bcd1f11f365ee50cc7447fbce79077/crypto/src/crypto/engines/SerpentEngineBase.cs#L127-L140

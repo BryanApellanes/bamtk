@@ -1,5 +1,13 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# The other files are notices on code from others compiled into the dll, copied verbatim from the source at
+# the same commit at the lines in each URL (an Apache 2.0 copy of the Microsoft.Extensions object pool, and a .NET
+# Foundation MIT file), with the Apache License 2.0 text (copied on 2026-12-27; the URL isn't versioned) and the .NET
+# runtime's MIT LICENSE.TXT (src/runtime in dotnet/dotnet, at the commit the 10.0.1 .NET packages name).
 version 1.6.1
 LICENSE https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/LICENSE
+ObjectPool-notice.txt https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/src/DnsClient/Internal/StringBuilderObjectPool.cs#L33-L36
+dotnet-RowConfigReader-notice.txt https://github.com/MichaCo/DnsClient.NET/blob/53b94f1f736534656ef68ce1b8c07ac81db4d271/src/DnsClient/Interop/Linux/RowConfigReader.cs#L1-L3
+Apache-LICENSE-2.0.txt https://www.apache.org/licenses/LICENSE-2.0.txt
+dotnet-runtime-LICENSE.TXT https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT
