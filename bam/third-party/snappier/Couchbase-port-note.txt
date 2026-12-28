@@ -1,4 +1,0 @@
-/*
- * This file is ported from https://github.com/couchbase/couchbase-net-client/blob/c10fe9ef09beadb8512f696d764b7a770429e641/src/Couchbase/Core/Utils/Leb128.cs
- * and therefore retains a Couchbase copyright.
- **/

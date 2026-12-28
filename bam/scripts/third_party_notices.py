@@ -53,8 +53,6 @@ OWN_LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|eula)(\.[a-z0-9]+)?$", re.I
 PACKAGE_EXTRA_TEXTS = {
     # "The following software may be included in Oracle Data Provider for .NET": MIT Kerberos and other notices.
     "oracle.manageddataaccess.core": ("info.txt",),
-    # Its README ends with the Bouncy Castle MIT license for code SharpCompress includes.
-    "sharpcompress": ("README.md",),
     # Its README says it "includes a modified Bzip2 library, which is licensed under the Apache Software License,
     # Version 2.0"; that license's text is committed under bam/third-party/.
     "bouncycastle.cryptography": ("README.md",),
@@ -72,20 +70,12 @@ REQUIRED_COMMITTED_TEXTS = {
     "bouncycastle.cryptography": ("Apache-LICENSE-2.0.txt", "bzip2-notice.txt", "Falcon-notice.txt",
                                   "JZlib-notice.txt", "JZlib-ZInputStream-notice.txt", "Blake2Fast-notice.txt",
                                   "Serpent-notice.txt"),
-    "sharpcompress": ("DotNetZip-zlib-notice.txt", "DotNetZip-LICENSE", "bzip2-notice.txt", "Apache-LICENSE-2.0.txt",
-                      "SixLabors-notice.txt", "ADC-notice.txt", "junrar-notice.txt", "UnRAR-license.txt",
-                      "Deflate64-notice.txt", "dotnet-runtime-LICENSE.TXT", "zstd-LICENSE", "ZstdSharp-LICENSE",
-                      "SharpZipLib-LICENSE.txt", "XZ.NET-license.txt", "managed-lzma-license.txt", "delharc-LICENSE-MIT"),
     "firebirdsql.data.firebirdclient": ("DotNetZip-zlib-notice.txt", "DotNetZip-LICENSE", "decimal-java-LICENSE.md",
                                         "Jaybird-ISCConstants-notice.txt", "Jaybird-BSD-3-Clause.txt",
                                         "Jaybird-LGPL-2.1-or-later.txt"),
-    "snappier": ("Couchbase-port-note.txt", "Couchbase-notice.txt", "Apache-LICENSE-2.0.txt"),
     "yamldotnet": ("aspnetcore-ObjectPool-notice.txt", "aspnetcore-LICENSE.txt"),
     "handlebars.net": ("dotnet-DictionarySlim-notice.txt", "dotnet-runtime-LICENSE.TXT", "handlebars.js-LICENSE"),
     "newtonsoft.json": ("dotnet-polyfill-notice.txt", "dotnet-runtime-LICENSE.TXT"),
-    "mongodb.driver": ("SaslPrep-notice.txt",),
-    "dnsclient": ("ObjectPool-notice.txt", "dotnet-RowConfigReader-notice.txt", "Apache-LICENSE-2.0.txt",
-                  "dotnet-runtime-LICENSE.TXT", "corefx-LICENSE.TXT"),
     # Ported code without a header of its own (bamtk#581 round 4).
     "zstdsharp.port": ("zstd-LICENSE",),
     "k4os.compression.lz4": ("LZ4-LICENSE",),
