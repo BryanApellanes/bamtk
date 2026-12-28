@@ -11,3 +11,4 @@ The first release on nuget.org.
 - `bam catalog check`: say whether a catalog file is sound and list its problems.
 - `bam --help`, `bam help` and `bam <command> --help` list the commands bam can run; an unknown command exits 1.
 - Tools in the toolkit directory (`.bam/tools`) run as `bam <tool>`.
+- `THIRD-PARTY-NOTICES.txt` at the package root carries the license and notice texts of the bundled third-party packages.

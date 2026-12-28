@@ -1,0 +1,5 @@
+# <file> <where it was copied from>.
+# The package carries no license or notice file. These are the license and notice files at the root of the source
+# repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+LICENSE.md https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/LICENSE.md
+THIRD-PARTY-NOTICES https://github.com/mongodb/mongo-csharp-driver/blob/0f6c2b978ad14d38924a78f271875e148af4e053/THIRD-PARTY-NOTICES
