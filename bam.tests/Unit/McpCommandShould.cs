@@ -357,7 +357,8 @@ namespace Bam.Tests.Unit
                     because.ItsTrue("a blank error says so", outcome.Answers.Contains("\n(The tool reported an error with no visible text.)\n", StringComparison.Ordinal));
                     because.ItsTrue("braces print as they are, never as a format", outcome.Answers.Contains("\n{\"a\":1} {0} {x}\n", StringComparison.Ordinal));
                     because.ItsTrue("content that isn't text names its type", outcome.Answers.EndsWith("(image content)\n", StringComparison.Ordinal));
-                    because.ItsTrue($"the call says how long an approval may take ({outcome.CallOutput})", outcome.CallOutput.Contains("for up to 5 minutes", StringComparison.Ordinal) && !outcome.CallOutput.Contains("the server gives up", StringComparison.Ordinal));
+                    because.ItsTrue($"the call says it shows the approval link and waits, and how to stop ({outcome.CallOutput})", outcome.CallOutput.Contains("bam shows the approval link and waits until the call is approved, refused or times out", StringComparison.Ordinal)
+                        && outcome.CallOutput.Contains("Ctrl+C stops waiting and cancels the approval", StringComparison.Ordinal) && !outcome.CallOutput.Contains("for up to 5 minutes", StringComparison.Ordinal));
                     because.ItsTrue($"after a given client's sign-in ends, tools names --clientId and logout ({outcome.NotSignedIn})", outcome.NotSignedIn.Contains("operator-bam", StringComparison.Ordinal) && outcome.NotSignedIn.Contains("--clientId=<new id>", StringComparison.Ordinal) && outcome.NotSignedIn.Contains($"bam mcp logout --server={StandInMcpServer.Resource}", StringComparison.Ordinal));
                     because.ItsTrue($"a login that times out with it says the same ({outcome.TimedOut})", outcome.TimedOut.Contains("didn't come back", StringComparison.Ordinal) && outcome.TimedOut.Contains("--clientId=<id>", StringComparison.Ordinal) && outcome.TimedOut.Contains($"bam mcp logout --server={StandInMcpServer.Resource}", StringComparison.Ordinal));
                     because.ItsTrue($"and the given client is still kept ({outcome.Kept})", outcome.Kept == "operator-bam");
@@ -440,6 +441,375 @@ namespace Bam.Tests.Unit
                 .UnlessItFailed();
         }
 
+        [UnitTest(RunSynchronously = true)]
+        public void ShowTheApprovalLinkOnceAndFinishByItself()
+        {
+            When.A<McpCommandScenario>("shows and opens the approval link once, waits through state-only rounds, and prints the result once (bamtk#560)", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 4, ApprovalLinkEveryRound = true };
+                    StringWriter output = new StringWriter();
+                    StandInBrowser browser = new StandInBrowser(server);
+                    McpCommand command = SignedIn(server, browser, output);
+                    McpToolCallOutcome outcome = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("{\"path\":\"demo.txt\",\"content\":\"hi\"}")).GetAwaiter().GetResult();
+                    command.WriteResult(outcome.Result);
+                    string printed = output.ToString();
+                    return new ApprovalOutcome(printed, browser.ApprovalPages.ToList(), outcome.Ending.ToString(), outcome.Rounds, server.ApprovalRuns,
+                        server.ApprovalCalls.Skip(1).All(call => call["requestState"]?.GetValue<string>() == server.ApprovalState), string.Join(",", server.McpMethods.Distinct()), server.SessionsClosed,
+                        McpMenuContainer.Refusal("file_write", outcome.Ending));
+                })
+                .TheTest
+                .ShouldPass<ApprovalOutcome>((because, outcome) =>
+                {
+                    because.ItsTrue($"the link is printed once, though every round sent it ({outcome.Printed})", Count(outcome.Printed, "If no browser opens, go to: https://mcp.test/approvals/a-1") == 1);
+                    because.ItsTrue($"and opened once ({string.Join(",", outcome.Opened)})", outcome.Opened.Count == 1 && outcome.Opened[0] == "https://mcp.test/approvals/a-1");
+                    because.ItsTrue("the server's message prints without escape sequences or direction overrides", !outcome.Printed.Contains('\u001b') && !outcome.Printed.Contains('\u0007') && !outcome.Printed.Contains('\u202E') && outcome.Printed.Contains("Approve or deny: file_write", StringComparison.Ordinal));
+                    because.ItsTrue($"every retry sent the state exactly as received", outcome.StateKept);
+                    because.ItsTrue($"it took six rounds ({outcome.Rounds}) and ran once ({outcome.Runs})", outcome.Rounds == 6 && outcome.Runs == 1);
+                    because.ItsTrue($"the result prints once ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.Ran) && Count(outcome.Printed, "wrote demo.txt") == 1);
+                    because.ItsTrue($"it spoke 2026-07-28 with no session ({outcome.Methods}, {outcome.SessionsClosed} closed)", outcome.Methods.StartsWith("server/discover", StringComparison.Ordinal) && !outcome.Methods.Contains("initialize", StringComparison.Ordinal) && outcome.SessionsClosed == 0);
+                    because.ItsTrue("no still-waiting line for a quick approval", !outcome.Printed.Contains("Still waiting", StringComparison.Ordinal));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void PrintEachEndingOnceAndFailTheCommand()
+        {
+            When.A<McpCommandScenario>("prints denied, declined, timed out, restarted, already ran and sign-in ended once each, as refusals, and never calls again", (scenario) =>
+                {
+                    Dictionary<string, string> endings = new Dictionary<string, string>
+                    {
+                        ["'file_write' didn't run: it was denied. Nothing ran."] = nameof(McpCallEnding.Denied),
+                        ["'file_write' didn't run: it was declined in your client. Nothing ran."] = nameof(McpCallEnding.Declined),
+                        ["'file_write' didn't run: nobody answered in time. Nothing ran."] = nameof(McpCallEnding.TimedOut),
+                        ["'file_write' didn't run: bambot stopped before it was answered. Nothing ran."] = nameof(McpCallEnding.Restarted),
+                        ["This approved call to 'file_write' already ran. Call again to ask for a new approval."] = nameof(McpCallEnding.AlreadyRan),
+                        ["Your sign-in ended before 'file_write' ran. Nothing ran; sign in again and call with the same arguments."] = nameof(McpCallEnding.SignInEnded),
+                        ["Access to the path is denied."] = nameof(McpCallEnding.Failed),
+                        ["The tool timed out or was cancelled from inside"] = nameof(McpCallEnding.Failed)
+                    };
+                    List<EndingLine> lines = new List<EndingLine>();
+                    foreach (KeyValuePair<string, string> ending in endings)
+                    {
+                        StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 1, ApprovalEnding = ending.Key };
+                        StringWriter output = new StringWriter();
+                        McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                        McpToolCallOutcome outcome = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt")).GetAwaiter().GetResult();
+                        command.WriteResult(outcome.Result);
+                        lines.Add(new EndingLine(ending.Value, outcome.Ending.ToString(), outcome.IsRefused, Count(output.ToString(), ending.Key), server.ApprovalCalls.Count, server.ApprovalRuns, McpMenuContainer.Refusal("file_write", outcome.Ending)));
+                    }
+
+                    return new EndingsPrinted(lines);
+                })
+                .TheTest
+                .ShouldPass<EndingsPrinted>((because, outcome) =>
+                {
+                    foreach (EndingLine line in outcome.Lines)
+                    {
+                        because.ItsTrue($"{line.Expected} is read as {line.Read}", line.Read == line.Expected);
+                        because.ItsTrue($"{line.Expected} fails the command ({line.Refusal})", line.Refused && line.Refusal.Contains(line.Expected == nameof(McpCallEnding.Failed) ? "reported an error" : "ended without running it this time", StringComparison.Ordinal));
+                        because.ItsTrue($"{line.Expected} prints once ({line.Printed})", line.Printed == 1);
+                        because.ItsTrue($"{line.Expected} sends nothing after its ending ({line.Posts} posts) and runs nothing", line.Posts == 3 && line.Runs == 0);
+                    }
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void RefuseAnApprovalLinkOffTheServersHost()
+        {
+            When.A<McpCommandScenario>("neither opens nor prints a link that isn't https on the MCP server's host, and stops", (scenario) =>
+                {
+                    List<BadLinkLine> lines = new List<BadLinkLine>();
+                    foreach (string link in new[] { "http://mcp.test/approvals/a-1", "https://evil.test/approvals/a-1", "https://mcp.test.evil.test/approvals/a-1" })
+                    {
+                        foreach (bool latest in new[] { true, false })
+                        {
+                            StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = latest, ApprovalLink = link };
+                            StringWriter output = new StringWriter();
+                            StandInBrowser browser = new StandInBrowser(server);
+                            McpCommand command = SignedIn(server, browser, output);
+                            string error = Catch(() => command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt")).GetAwaiter().GetResult());
+                            lines.Add(new BadLinkLine(link + (latest ? " 2026-07-28" : " 2025-11-25"), browser.ApprovalPages.Count, output.ToString().Contains(link, StringComparison.Ordinal) || error.Contains(link, StringComparison.Ordinal), error, server.ApprovalRuns));
+                        }
+                    }
+
+                    return new BadLinks(lines);
+                })
+                .TheTest
+                .ShouldPass<BadLinks>((because, outcome) =>
+                {
+                    foreach (BadLinkLine line in outcome.Lines)
+                    {
+                        because.ItsTrue($"{line.Link} isn't opened", line.Opened == 0);
+                        because.ItsTrue($"{line.Link} isn't printed", !line.Printed);
+                        because.ItsTrue($"{line.Link} stops the call with a reason ({line.Error})", line.Error.Contains("isn't an https link on its own host", StringComparison.Ordinal));
+                        because.ItsTrue($"{line.Link} runs nothing", line.Runs == 0);
+                    }
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void CancelTheApprovalOnceWhenStopped()
+        {
+            When.A<McpCommandScenario>("sends cancel once, says so, and stops when the person presses Ctrl+C during the wait", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = -1, ApprovalHold = TimeSpan.FromMilliseconds(200) };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
+                    {
+                        thrown = Catch(() => command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token).GetAwaiter().GetResult());
+                    }
+
+                    int cancels = server.ApprovalCalls.Count(call => call["inputResponses"]?["approval"]?["action"]?.GetValue<string>() == "cancel");
+                    bool cancelKeptState = server.ApprovalCalls.Last()["requestState"]?.GetValue<string>() == server.ApprovalState;
+                    return new CancelPrinted(thrown, output.ToString(), cancels, cancelKeptState, server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<CancelPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
+                    because.ItsTrue($"cancel is sent once ({outcome.Cancels}) with the state as received", outcome.Cancels == 1 && outcome.CancelKeptState);
+                    because.ItsTrue("nothing ran", outcome.Runs == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void NeverSayAStoppedCallDidntRunWhenItRanBeforeItsAnswerArrived()
+        {
+            When.A<McpCommandScenario>("Ctrl+C after the approved tool ran but before its answer arrived sends cancel once and says the tool may already have run", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 1, ApprovalRunThenHold = true };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    string stopped;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                    {
+                        server.AfterApprovalRun = () => stop.Cancel();
+                        try
+                        {
+                            // The menu's own Ctrl+C path: the line comes from its catch, not from the test.
+                            McpToolCallOutcome outcome = McpMenuContainer.RunCall(command, null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token);
+                            thrown = "no exception: " + outcome.Ending;
+                            stopped = string.Empty;
+                        }
+                        catch (McpClientException ex)
+                        {
+                            thrown = ex.GetType().Name;
+                            stopped = ex.Message;
+                        }
+                    }
+
+                    int cancels = server.ApprovalCalls.Count(call => call["inputResponses"]?["approval"]?["action"]?.GetValue<string>() == "cancel");
+                    return new RanThenStoppedPrinted(thrown, stopped, output.ToString(), cancels, server.CancelAnswers.ToList(), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<RanThenStoppedPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the menu stops the call with its own line ({outcome.Thrown})", outcome.Thrown == nameof(McpClientException));
+                    because.ItsTrue($"it says the tool may already have run ({outcome.Stopped})", outcome.Stopped == "Stopped waiting. The call to file_write was cancelled, but it may already have run: the server decides. Check before calling it again.");
+                    because.ItsTrue("and never that it wasn't run", !outcome.Stopped.Contains("wasn't run", StringComparison.Ordinal) && !outcome.Printed.Contains("wasn't run", StringComparison.Ordinal));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
+                    because.ItsTrue($"cancel is sent once ({outcome.Cancels}), and the server answers that it already ran ({string.Join(" | ", outcome.CancelAnswers)})", outcome.Cancels == 1 && outcome.CancelAnswers.Count == 1 && outcome.CancelAnswers[0].Contains("already ran", StringComparison.Ordinal));
+                    because.ItsTrue($"the tool ran once ({outcome.Runs})", outcome.Runs == 1);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void StopAHeldCallOnA20251125ServerWithoutCallingItAgain()
+        {
+            When.A<McpCommandScenario>("on a 2025-11-25 server, Ctrl+C stops the held call and sends notifications/cancelled for it, never a second tools/call", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalHoldLegacyForever = true };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
+                    {
+                        thrown = Catch(() => command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token).GetAwaiter().GetResult());
+                    }
+
+                    return new LegacyCancelPrinted(thrown, output.ToString(), server.ApprovalCallIds.ToList(), server.CancelledRequests.ToList(), string.Join(",", server.ElicitationAnswers), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<LegacyCancelPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
+                    because.ItsTrue($"the tool is called exactly once ({outcome.CallIds.Count})", outcome.CallIds.Count == 1);
+                    because.ItsTrue($"and the held call is named once by notifications/cancelled ({string.Join(",", outcome.Cancelled)})", outcome.Cancelled.Count == 1 && outcome.Cancelled[0] == outcome.CallIds[0]);
+                    because.ItsTrue($"after the link was accepted ({outcome.Answers}), nothing ran", outcome.Answers == "accept" && outcome.Runs == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SayAProductionCallWaitsForTheOwner()
+        {
+            When.A<McpCommandScenario>("shows no link for a production call and says it waits for the owner", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalProduction = true, ApprovalStateOnlyRounds = 3 };
+                    StringWriter output = new StringWriter();
+                    StandInBrowser browser = new StandInBrowser(server);
+                    McpCommand command = SignedIn(server, browser, output);
+                    McpToolCallOutcome outcome = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt")).GetAwaiter().GetResult();
+                    return new OwnerPrinted(output.ToString(), browser.ApprovalPages.Count, outcome.Ending.ToString());
+                })
+                .TheTest
+                .ShouldPass<OwnerPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"it says once that the call waits for the owner ({outcome.Printed})", Count(outcome.Printed, "This call waits for the owner's approval") == 1);
+                    because.ItsTrue("no link is printed or opened", outcome.Opened == 0 && !outcome.Printed.Contains("go to:", StringComparison.Ordinal));
+                    because.ItsTrue($"the call ends when the owner answers ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.Ran));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void StopAHeldProductionCallOnA20251125ServerAndSaySo()
+        {
+            When.A<McpCommandScenario>("on a 2025-11-25 server, Ctrl+C on a production call held with no link says it's cancelling and sends notifications/cancelled for that call", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalProduction = true, ApprovalHoldLegacyForever = true };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
+                    {
+                        thrown = Catch(() => command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt"), stop.Token).GetAwaiter().GetResult());
+                    }
+
+                    return new LegacyCancelPrinted(thrown, output.ToString(), server.ApprovalCallIds.ToList(), server.CancelledRequests.ToList(), string.Join(",", server.ElicitationAnswers), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<LegacyCancelPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
+                    because.ItsTrue($"the tool is called exactly once ({outcome.CallIds.Count})", outcome.CallIds.Count == 1);
+                    because.ItsTrue($"and that call is named once by notifications/cancelled ({string.Join(",", outcome.Cancelled)})", outcome.Cancelled.Count == 1 && outcome.Cancelled[0] == outcome.CallIds[0]);
+                    because.ItsTrue($"no link was answered ({outcome.Answers}) and nothing ran", outcome.Answers.Length == 0 && outcome.Runs == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void SayA20251125ProductionCallStillWaitsForTheOwner()
+        {
+            When.A<McpCommandScenario>("on a 2025-11-25 server, a production call whose hold ends with the server's waiting sentence ends as an owner wait, while an access-denied error is the tool's error", (scenario) =>
+                {
+                    const string waiting = "'file_write' is waiting for the owner's approval. Nothing has run; call again later with the same arguments.";
+                    StandInMcpServer held = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalProduction = true, ApprovalEnding = waiting };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(held, new StandInBrowser(held), output);
+                    McpToolCallOutcome owner = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt")).GetAwaiter().GetResult();
+                    command.WriteResult(owner.Result);
+
+                    StandInMcpServer denied = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalProduction = true, ApprovalEnding = "Access to the path is denied." };
+                    McpCommand deniedCommand = SignedIn(denied, new StandInBrowser(denied), new StringWriter());
+                    McpToolCallOutcome error = deniedCommand.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt")).GetAwaiter().GetResult();
+                    return new OlderOwnerPrinted(owner.Ending.ToString(), McpMenuContainer.Refusal("file_write", owner.Ending), Count(output.ToString(), waiting), held.ApprovalCalls.Count,
+                        error.Ending.ToString(), McpMenuContainer.Refusal("file_write", error.Ending));
+                })
+                .TheTest
+                .ShouldPass<OlderOwnerPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the held production call ends as still waiting ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.StillWaiting));
+                    because.ItsTrue($"and says so, not that the tool reported an error ({outcome.Refusal})", outcome.Refusal.Contains("ended without running it this time", StringComparison.Ordinal) && !outcome.Refusal.Contains("reported an error", StringComparison.Ordinal));
+                    because.ItsTrue($"the server's sentence prints once ({outcome.Printed}) after one call ({outcome.Calls})", outcome.Printed == 1 && outcome.Calls == 1);
+                    because.ItsTrue($"an access-denied error there is still the tool's error ({outcome.ErrorEnding}: {outcome.ErrorRefusal})", outcome.ErrorEnding == nameof(McpCallEnding.Failed) && outcome.ErrorRefusal.Contains("reported an error", StringComparison.Ordinal));
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void WorkWithA20251125Server()
+        {
+            When.A<McpCommandScenario>("against a 2025-11-25 server: lists and calls tools in a session, and shows its elicitation/create link once", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = false };
+                    StringWriter output = new StringWriter();
+                    StandInBrowser browser = new StandInBrowser(server);
+                    McpCommand command = SignedIn(server, browser, output);
+                    string tools = string.Join(",", command.ToolsAsync(null).GetAwaiter().GetResult().Select(tool => tool.Name));
+                    McpToolCallOutcome plain = command.RunCallAsync(null, "directory_list", McpCommand.ParseToolArguments("path=notes")).GetAwaiter().GetResult();
+                    McpToolCallOutcome approved = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt")).GetAwaiter().GetResult();
+                    command.WriteResult(approved.Result);
+                    return new OlderPrinted(tools, plain.Result.Content.Single().Text, approved.Ending.ToString(), output.ToString(), browser.ApprovalPages.Count, string.Join(",", server.ElicitationAnswers), server.ApprovalRuns, server.SessionsClosed);
+                })
+                .TheTest
+                .ShouldPass<OlderPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"tools are listed ({outcome.Tools})", outcome.Tools == "directory_list,file_read");
+                    because.ItsTrue($"a plain call works ({outcome.Plain})", outcome.Plain == "directory_list notes");
+                    because.ItsTrue($"the link is printed ({outcome.Printed}) and opened once ({outcome.Opened})", Count(outcome.Printed, "If no browser opens, go to: https://mcp.test/approvals/a-1") == 1 && outcome.Opened == 1);
+                    because.ItsTrue($"the elicitation is answered accept ({outcome.Answers})", outcome.Answers == "accept");
+                    because.ItsTrue($"the approved call runs once and prints ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.Ran) && outcome.Runs == 1 && Count(outcome.Printed, "wrote demo.txt") == 1);
+                    because.ItsTrue($"each command closes its session ({outcome.SessionsClosed})", outcome.SessionsClosed == 3);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void BackOffWhenRateLimitedDuringTheWait()
+        {
+            When.A<McpCommandScenario>("says it's slowing down after a 429 during the wait and finishes the call, rather than calling it a denial", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 2 };
+                    server.ApprovalTooManyOn.Add(3);
+                    StringWriter output = new StringWriter();
+                    List<TimeSpan> delays = new List<TimeSpan>();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output, (delay, token) => { delays.Add(delay); return Task.CompletedTask; });
+                    McpToolCallOutcome outcome = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt")).GetAwaiter().GetResult();
+                    return new BackOffPrinted(output.ToString(), delays.Count(delay => delay == TimeSpan.FromSeconds(1)), outcome.Ending.ToString(), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<BackOffPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"it says it's slowing down, once ({outcome.Printed})", Count(outcome.Printed, "The server asked bam to slow down; trying again in 1 seconds. The approval is still waiting.") == 1);
+                    because.ItsTrue($"it waited Retry-After ({outcome.RetryAfterWaits})", outcome.RetryAfterWaits >= 1);
+                    because.ItsTrue($"and the call still ran, once ({outcome.Ending})", outcome.Ending == nameof(McpCallEnding.Ran) && outcome.Runs == 1);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        private static McpCommand SignedIn(StandInMcpServer server, StandInBrowser browser, StringWriter output, Func<TimeSpan, CancellationToken, Task>? delay = null)
+        {
+            string root = TempRoot();
+            McpCredentialStore store = new McpCredentialStore(root);
+            new McpCommand(server, browser, TimeProvider.System, store, new StringWriter()) { SignInTimeout = TimeSpan.FromSeconds(20) }.LoginAsync(StandInMcpServer.Resource, "mcp:read mcp:write").GetAwaiter().GetResult();
+            return new McpCommand(server, browser, TimeProvider.System, store, output) { RoundDelay = delay ?? ((wait, token) => Task.CompletedTask) };
+        }
+
+        private static int Count(string text, string part)
+        {
+            int count = 0;
+            for (int at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + part.Length, StringComparison.Ordinal))
+            {
+                count++;
+            }
+
+            return count;
+        }
+
         private static string TempRoot()
         {
             // The folders hold test keys: clear out any an earlier run left behind, then make a fresh one.
@@ -500,6 +870,30 @@ namespace Bam.Tests.Unit
         private sealed record AnswerOutcome(string Answers, string CallOutput, string NotSignedIn, string TimedOut, string Kept);
 
         private sealed record GivenClientOutcome(string Typo, string AfterTypo, string ClientAfterTypo, string Forgotten, string KeptClient, bool TokenCleared);
+
+        private sealed record ApprovalOutcome(string Printed, List<string> Opened, string Ending, int Rounds, int Runs, bool StateKept, string Methods, int SessionsClosed, string Refusal);
+
+        private sealed record EndingLine(string Expected, string Read, bool Refused, int Printed, int Posts, int Runs, string Refusal);
+
+        private sealed record EndingsPrinted(List<EndingLine> Lines);
+
+        private sealed record BadLinkLine(string Link, int Opened, bool Printed, string Error, int Runs);
+
+        private sealed record BadLinks(List<BadLinkLine> Lines);
+
+        private sealed record CancelPrinted(string Thrown, string Printed, int Cancels, bool CancelKeptState, int Runs);
+
+        private sealed record RanThenStoppedPrinted(string Thrown, string Stopped, string Printed, int Cancels, List<string> CancelAnswers, int Runs);
+
+        private sealed record OlderOwnerPrinted(string Ending, string Refusal, int Printed, int Calls, string ErrorEnding, string ErrorRefusal);
+
+        private sealed record LegacyCancelPrinted(string Thrown, string Printed, List<int> CallIds, List<int> Cancelled, string Answers, int Runs);
+
+        private sealed record OwnerPrinted(string Printed, int Opened, string Ending);
+
+        private sealed record OlderPrinted(string Tools, string? Plain, string Ending, string Printed, int Opened, string Answers, int Runs, int SessionsClosed);
+
+        private sealed record BackOffPrinted(string Printed, int RetryAfterWaits, string Ending, int Runs);
 
         private sealed record PreRegisteredOutcome(int Registrations, string SavedClient, string Tools, string Output, string HostileOutput, bool HostileSignedIn);
     }
