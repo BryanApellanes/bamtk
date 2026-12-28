@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Bam.Console;
 using Bam.DependencyInjection;
 using Bam.Legal;
+using Bam.Shell;
 using Bam.Test;
 using Bam.Tests.TestClasses;
 
