@@ -14,7 +14,10 @@
     <Version>2.0.0</Version>
     <Authors>Bryan Apellanes</Authors>
     <Company>Three Headz</Company>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Generated, so the assembly carries <Version> for the version notice (bamtk#580). The informational version is
+         the plain package version, without the commit hash. -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Off, so a plain build doesn't pack: build -c Release, then pack with no-build (bamtk#274). -->
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <Description>The Bam toolkit command line: generate service clients and decorators, and run the toolkit's other tools, with one install.</Description>
@@ -49,7 +52,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\LICENSE" Pack="true" PackagePath="\" />
+    <!-- `bam license` prints LICENSE as shipped (bamtk#580): from the package root once installed, from the build output
+         when run from a build. It isn't published, so the package holds one copy, at its root: a plain `dotnet publish` of
+         this project has no LICENSE, and `bam license` run from that output exits 1 naming it. Ship bam as the package. -->
+    <None Include="..\LICENSE" Pack="true" PackagePath="\" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

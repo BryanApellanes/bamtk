@@ -14,6 +14,7 @@ The `bam.tests` project is a .NET 10 console application that uses the Bam frame
 |-------|-------------|
 | `Program` | Entry point. Calls `BamConsoleContext.StaticMain(args)` to launch the menu-driven test runner. |
 | `CommandHelpShould` | The `bam --help` listing: every menu and tool, each way of asking for one menu, what's left to the broker, and unknown commands. |
+| `LegalNoticesShould` | `bam --version` and `bam license [--third-party]`: the notice text, the shipped files printed byte for byte, a missing or empty file named with exit 1, the lookup beside a build and at a tool package's root, and `license` in the help listing. |
 | `MenuCommandDispatchShould` | Brokers a menu command end to end against the `DispatchFixtureMenu` fixture, and reports an unresolved context. |
 | `BamCommandContextShould` | Unit test class containing three tests that verify `ServiceRegistry` can swap `IBrokeredCommandContextResolver` implementations using different registration strategies (generic type, factory, parameterized factory). |
 | `TestCommandContextResolver` | A test double for `CommandContextResolver`. Accepts an `IBamContext` in its constructor; `LoadContexts()` throws `NotImplementedException` (intentionally -- it is only used to verify type resolution, not command loading). |
