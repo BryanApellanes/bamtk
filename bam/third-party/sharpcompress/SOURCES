@@ -7,6 +7,13 @@
 # copied on 2026-12-27 (the URL isn't versioned). dotnet-runtime-LICENSE.TXT is the MIT license the .NET Foundation
 # header on the Deflate64 code names, from the .NET runtime (src/runtime in dotnet/dotnet) at the commit the 10.0.1 .NET
 # packages name; the Deflate64 code doesn't say which runtime version it came from (bamtk#573).
+# Ported code without a header of its own (bamtk#581 round 4): zstd-LICENSE and ZstdSharp-LICENSE for
+# Compressors/ZStandard (README: "Zstandard implementation from" ZstdSharp; it names zstd 1.5.7, so zstd's LICENSE is at the
+# v1.5.7 tag). SharpZipLib-LICENSE.txt for Compressors/Lzw (from SharpZipLib's LzwInputStream), XZ.NET-license.txt and
+# managed-lzma-license.txt for the XZ and 7Zip code (README: "based on" each; XZ.NET's never had its year and name
+# filled in, copied as is), delharc-LICENSE-MIT for Compressors/Arj/LhaStream.cs (from delharc's lhv2.rs; delharc is
+# MIT or Apache 2.0, and the Apache text is above). None of these names an upstream version, so each is the
+# upstream's license at its last default-branch commit before this package's commit (2026-05-14).
 version 0.48.1
 LICENSE.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt
 DotNetZip-zlib-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate/Zlib.cs#L1-L63
@@ -19,3 +26,9 @@ junrar-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150
 UnRAR-license.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/reference/unrar/license.txt
 Deflate64-notice.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/src/SharpCompress/Compressors/Deflate64/InflaterManaged.cs#L1-L27
 dotnet-runtime-LICENSE.TXT https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT
+zstd-LICENSE https://github.com/facebook/zstd/blob/f8745da6ff1ad1e7bab384bd1f9d742439278e99/LICENSE
+ZstdSharp-LICENSE https://github.com/oleg-st/ZstdSharp/blob/2cd0c019693bc786a5fe5c3be94e107b24e7267e/LICENSE
+SharpZipLib-LICENSE.txt https://github.com/icsharpcode/SharpZipLib/blob/ff2d7c30bdb2474d507f001bc555405e9f02a0bb/LICENSE.txt
+XZ.NET-license.txt https://github.com/sambott/XZ.NET/blob/1c60f3ffae995bd82cad11d699162dfc476a39c9/license.txt
+managed-lzma-license.txt https://github.com/weltkante/managed-lzma/blob/162d87af2831c191faf72c4552bf76dfad2f9f68/license.txt
+delharc-LICENSE-MIT https://github.com/royaltm/rust-delharc/blob/969e19d90ddf0a8e93598ac5cf117dfd8d1c2b7d/LICENSE-MIT

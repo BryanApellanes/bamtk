@@ -2,6 +2,19 @@
 # license header of the DotNetZip/jzlib/zlib code compiled into the dll (src/FirebirdSql.Data.External/zlib), copied
 # verbatim (whole lines, comment markers kept) from the source at the commit the nuspec names, at the lines in the URL.
 # DotNetZip-LICENSE is the "License.txt" that header points to, from DotNetZip's maintained repository (bamtk#573).
+# decimal-java-LICENSE.md is the license of Firebird's decimal-java, for Common/DenselyPackedDecimalCodec.cs ("based on
+# Jaybird's implementation", its table "Generated using org.firebirdsql.decimal.generator.GenerateLookupTable"). The port
+# names no version, so it is decimal-java's LICENSE.md at its last default-branch commit before this package's commit
+# (2025-11-15). That copy reads 2017 - 2023; the v1.0.2 tag's reads 2017 - 2019, otherwise the same.
+# Jaybird-*: Common/IscCodes.cs says "This file was originally ported from Jaybird" (its ISCConstants). The port names no
+# version, so these are from Jaybird's last default-branch commit before this package's commit (2025-11-15): the header of
+# ISCConstants.java (LGPL-2.1-or-later OR BSD-3-Clause) and the two license texts it names, from its LICENSES/ folder.
+# Common/DecimalCodec.cs and DenselyPackedDecimalCodec.cs say "based on Jaybird's implementation"; that decimal code is
+# decimal-java (its generator class is org.firebirdsql.decimal), whose license is above.
 version 10.3.4
 DotNetZip-zlib-notice.txt https://github.com/FirebirdSQL/NETProvider/blob/c6ad75a7f72bb32e1ef6ba65826c0cd554d208bb/src/FirebirdSql.Data.External/zlib/Zlib.cs#L1-L87
 DotNetZip-LICENSE https://github.com/haf/DotNetZip.Semverd/blob/8d8ad1857ac98c8eb6f548f7b044facdf5952d3f/LICENSE
+decimal-java-LICENSE.md https://github.com/FirebirdSQL/decimal-java/blob/75ea3e109d19675c46430b2e6df9b906a37acc7c/LICENSE.md
+Jaybird-ISCConstants-notice.txt https://github.com/FirebirdSQL/jaybird/blob/af2f08bb24f85d916048b6d059339f42268bec39/src/main/org/firebirdsql/gds/ISCConstants.java#L1-L16
+Jaybird-BSD-3-Clause.txt https://github.com/FirebirdSQL/jaybird/blob/af2f08bb24f85d916048b6d059339f42268bec39/LICENSES/BSD-3-Clause.txt
+Jaybird-LGPL-2.1-or-later.txt https://github.com/FirebirdSQL/jaybird/blob/af2f08bb24f85d916048b6d059339f42268bec39/LICENSES/LGPL-2.1-or-later.txt

@@ -1,5 +1,8 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# xxHash-notice.txt is the license header of xxHash (Yann Collet), which XXH32.cs and XXH64.cs follow; it is
+# the header of orig/xxhash.c in the package's own repository at the same commit, copied verbatim.
 version 1.0.8
 LICENSE https://github.com/MiloszKrajewski/K4os.Hash.xxHash/blob/c36ef54edbd778c082cab04df7e42cb72a22d887/LICENSE
+xxHash-notice.txt https://github.com/MiloszKrajewski/K4os.Hash.xxHash/blob/c36ef54edbd778c082cab04df7e42cb72a22d887/orig/xxhash.c#L1-L33

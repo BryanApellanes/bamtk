@@ -1,6 +1,9 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# ConcurrentHashSet-LICENSE is for Utils/ConcurrentHashSet.cs ("Based on the implementation from" i3arnon/ConcurrentHashSet,
+# no version named): its LICENSE at the last commit before this package's commit (2024-06-06).
 version 4.61.3
 LICENSE https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/LICENSE
 ThirdPartyNotice.txt https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/88df64013795d4e3716e1f677600f8164ffdb542/ThirdPartyNotice.txt
+ConcurrentHashSet-LICENSE https://github.com/i3arnon/ConcurrentHashSet/blob/e506a1140a17833367cf68febda1a46be2b36c78/LICENSE

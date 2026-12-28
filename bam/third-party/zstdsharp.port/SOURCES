@@ -1,5 +1,8 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# zstd-LICENSE is the license of zstd, which ZstdSharp is a port of (its README: "a port of zstd compression
+# library"). The port names zstd 1.5.7 (ZSTD_versionString returns "1.5.7"), so it is zstd's LICENSE at the v1.5.7 tag.
 version 0.8.6
 LICENSE https://github.com/oleg-st/ZstdSharp/blob/f475a7d4746d305094fbb09563cb0fcb167bec18/LICENSE
+zstd-LICENSE https://github.com/facebook/zstd/blob/f8745da6ff1ad1e7bab384bd1f9d742439278e99/LICENSE

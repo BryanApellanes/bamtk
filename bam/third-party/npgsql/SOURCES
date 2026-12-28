@@ -1,5 +1,11 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# dotnet-runtime-LICENSE.TXT is the .NET runtime's license, for Util/SubReadStream.cs, which says it is adapted
+# from dotnet/runtime's ZipCustomStreams.cs at commit 83adfae6; it is LICENSE.TXT at that commit.
+# PostgreSQL-COPYRIGHT is PostgreSQL's license, for the check in Internal/NpgsqlConnector.Auth.cs that it says is
+# "copied from libpq (with commentary)" at postgres commit 98640f96; it is COPYRIGHT at that commit.
 version 10.0.1
 LICENSE https://github.com/npgsql/npgsql/blob/12d792ac2163596385152dcea5c68ba99769731f/LICENSE
+dotnet-runtime-LICENSE.TXT https://github.com/dotnet/runtime/blob/83adfae6a6273d8fb4c69554aa3b1cc7cbf01c71/LICENSE.TXT
+PostgreSQL-COPYRIGHT https://github.com/postgres/postgres/blob/98640f960eb9ed80cf90de3ef5d2e829b785b3eb/COPYRIGHT
