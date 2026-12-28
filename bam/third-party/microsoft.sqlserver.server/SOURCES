@@ -1,0 +1,5 @@
+# <file> <where it was copied from>.
+# The package carries no license file and its nuspec names dotnet/sqlclient without a commit. LICENSE is that repository's
+# license, at the commit Microsoft.Data.SqlClient 6.0.2 was built from (bamtk#573).
+version 1.0.0
+LICENSE https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE

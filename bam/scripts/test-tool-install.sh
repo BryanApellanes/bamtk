@@ -111,6 +111,18 @@ for form in "$ROOT" "$(native "$ROOT")" "$(native "$ROOT" | tr '\\' /)"; do
     [ -z "$LEAKS" ] || fail "the package holds the checkout path $form in:"$'\n'"$LEAKS"
 done
 
+echo "== THIRD-PARTY-NOTICES.txt covers every third-party file in the package"
+# Fails when a packed third-party file has no entry, or bam/THIRD-PARTY-NOTICES.txt is stale (bamtk#573).
+[ -f "$UNPACKED/LICENSE" ] || fail "the package has no LICENSE at its root"
+PYTHON=""
+# Windows has a python3 that only opens the Store; take the first one that runs.
+for candidate in python3 python; do
+    if "$candidate" -I -c "" >/dev/null 2>&1; then PYTHON="$candidate"; break; fi
+done
+[ -n "$PYTHON" ] || fail "no python3 to check THIRD-PARTY-NOTICES.txt"
+"$PYTHON" -I -B "$SCRIPT_DIR/third_party_notices.py" check --package "$FEED/$PACKAGE" \
+    || fail "THIRD-PARTY-NOTICES.txt doesn't match the package (see above)"
+
 echo "== install into an empty tool path"
 # The feed is the only source, so nothing can come from nuget.org.
 cat > "$WORK/nuget.config" <<CONFIG

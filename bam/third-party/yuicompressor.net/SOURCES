@@ -1,0 +1,6 @@
+# <file> <where it was copied from>. The package's own LICENSE.txt is in the package. YUICompressor-LICENSE.TXT is the
+# license of Yahoo's YUI Compressor, which this package is a .NET port of (its README: "Based on YUI Compressor version:
+# 2.4.4 (last checked at 2011-01-17)"). The repository has no 2.4.4 tag, so it is LICENSE.TXT at the last commit up to
+# 2011-01-17, whose ant.properties reads version.number = 2.4.4 (bamtk#581 round 4).
+version 3.1.0
+YUICompressor-LICENSE.TXT https://github.com/yui/yuicompressor/blob/d36d4470ff786aadc2e70a36e689882d0bce4cc0/LICENSE.TXT

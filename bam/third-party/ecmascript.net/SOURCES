@@ -1,0 +1,14 @@
+# <file> <where it was copied from>. EcmaScript.NET's package carries no license file. Its nuspec's licenseUrl names
+# License.txt; its source files point to src/EcmaScript.NET/Resources/LICENSE, Mozilla Rhino's MPL 1.1/GPL 2.0 notice,
+# which refers to the Mozilla Public License 1.1 (bamtk#573). mozilla.org's MPL 1.1 URL isn't versioned; it was
+# copied on 2026-12-27.
+# YUICompressor-LICENSE.TXT is for the Rhino files Yahoo modified in YUI Compressor (its README: "a port of the Java
+# EcmaScript code, which was originally found under the Java YUICompressor code, circa 2011"). The YUI Compressor
+# license names those files (Decompiler, Parser, Token, TokenStream). It is LICENSE.TXT at the 2.4.4 commit from
+# 2011-01-17, the version YUICompressor.NET names; the copy current at this package's commit (2021) reads 2013 and has a
+# mis-encoded dash.
+version 2.0.0
+License.txt https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/License.txt
+Rhino-LICENSE https://github.com/PureKrome/EcmaScript.NET/blob/4aa6236a5cfa7d860c0f9f3c78f1fc05f6376b0a/src/EcmaScript.NET/Resources/LICENSE
+MPL-1.1.txt https://www.mozilla.org/media/MPL/1.1/index.txt
+YUICompressor-LICENSE.TXT https://github.com/yui/yuicompressor/blob/d36d4470ff786aadc2e70a36e689882d0bce4cc0/LICENSE.TXT

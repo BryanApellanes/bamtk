@@ -1,0 +1,6 @@
+# <file> <where it was copied from>.
+# The package carries no license or notice file. These are the license and notice files at the root of the source
+# repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+version 1.0.0
+LICENSE.txt https://github.com/Azure/azure-sdk-for-net/blob/8ffa7d7f26bb2c5e3dadf74b2aa9c9ba9c9d9208/LICENSE.txt
+NOTICE.txt https://github.com/Azure/azure-sdk-for-net/blob/8ffa7d7f26bb2c5e3dadf74b2aa9c9ba9c9d9208/NOTICE.txt

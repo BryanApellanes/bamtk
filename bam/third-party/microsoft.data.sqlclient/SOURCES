@@ -1,0 +1,10 @@
+# <file> <where it was copied from>.
+# The package carries no license or notice file. These are the license and notice files at the root of the source
+# repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# dotnet-extensions-LICENSE.txt is for SqlClient/SqlObjectPool.cs, "derived from the aspnet/extensions default pool
+# implementation" on dotnet/extensions' release/3.1 branch. That branch no longer exists, so it is LICENSE.txt at the last
+# 3.1 release tag, v3.1.32.
+version 6.0.2
+LICENSE https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/LICENSE
+NOTICE.txt https://github.com/dotnet/sqlclient/blob/b16dec0a5622fd5b3d5311191bac4cafadc43e60/NOTICE.txt
+dotnet-extensions-LICENSE.txt https://github.com/dotnet/extensions/blob/86e38007b27f3a464223908075c57f1d7f5ee649/LICENSE.txt
