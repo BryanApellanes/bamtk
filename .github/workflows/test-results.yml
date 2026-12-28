@@ -24,7 +24,7 @@ name: test-results
 #   bamtk, for those three events. It writes with a deploy key that can push to test-results and nothing else; the
 #   key's private half sits on that account's disk and is never a GitHub secret; only the push step, on the host, reads
 #   it. Nightly skips a commit already recorded, and a nightly failure opens a `ci-failure` issue (report job).
-# - pull_request (changes to this job's own files): the shared runner account (vars.CI_RUNS_ON_LINUX), or GitHub-hosted
+# - pull_request (changes to this job's own files, the solution, or a submodule pointer): the shared runner account (vars.CI_RUNS_ON_LINUX), or GitHub-hosted
 #   ubuntu-latest while bamtk doesn't set it, like bamtk's other workflows. Neither holds a push credential. It runs everything except the push, so a change is exercised before it merges. A fork's pull
 #   request never runs here.
 #
@@ -47,6 +47,9 @@ on:
       - 'run-tests.sh'
       - 'bamtk.sln'
       - '.gitmodules'
+      # A pointer bump changes only gitlinks under submodules/. Without this the full suite first ran after a bump
+      # merged, which is how bamtk#588 turned main red (bamtk#589): its PR checks never ran bam.tests.
+      - 'submodules/*'
 
 permissions:
   contents: read
