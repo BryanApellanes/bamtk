@@ -21,7 +21,7 @@ dotnet pack bam/bam.csproj -c Release --no-build -o ./feed
 dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 ```
 
-`bam.csproj` doesn't pack on build (`GeneratePackageOnBuild` is off), so a pack always follows a Release build. `bash bam/scripts/test-tool-install.sh` builds and packs the tool, checks the package holds no build-machine paths, installs it into an empty tool path and runs one command from each group.
+`bam.csproj` doesn't pack on build (`GeneratePackageOnBuild` is off), so a pack always follows a Release build. `bash bam/scripts/test-tool-install.sh` builds and packs the tool, checks the package holds no build-machine paths, installs it into an empty tool path and runs one command from each group. `--package-version <version>` builds and packs with `-p:Version=<version>` and checks that the package's file name and `bam --version` both carry it.
 
 ## Releases
 
