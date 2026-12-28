@@ -255,6 +255,25 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertNotIn("rtf1", self.fixture.read_notices())
 
+    def test_another_projects_license_does_not_count_as_the_packages_own(self):
+        code, output = self.add_and_write("Yaml", {"LICENSE-libyaml": "libyaml's license\n"})
+        self.assertEqual(code, 0, output)
+        self.assertIn("no license text of its own for Yaml 1.0.0", output)
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 1, output)
+        self.assertIn("Yaml 1.0.0", output)
+
+    def test_a_license_with_an_extension_counts(self):
+        code, output = self.add_and_write("Dotted", {"LICENSE.md": "Dotted's license\n"})
+        self.assertEqual(code, 0, output)
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 0, output)
+
+    def test_format_characters_are_refused(self):
+        code, output = self.add_and_write("Bidi", {"LICENSE.txt": "Bidi \u202elicense\n"})
+        self.assertEqual(code, 2, output)
+        self.assertIn("U+202E", output)
+
     def test_check_fails_on_control_characters_in_the_committed_file(self):
         f = self.fixture
         with open(f.notices, "a", encoding="utf-8") as file:

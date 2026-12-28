@@ -46,13 +46,18 @@ TOOL_ROOT = "tools/" + TARGET_FRAMEWORK + "/any/"
 BINARY = re.compile(r"\.(dll|exe|dylib)$|\.so(\.[0-9]+)*$", re.IGNORECASE)
 TEXT_NAME = re.compile(r"^(licen[cs]e|notice|third[-_]?party[-_]?notices?|thirdpartynotices|copying|eula)([-_.].*)?$",
                        re.IGNORECASE)
-OWN_LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|eula)([-_.].*)?$", re.IGNORECASE)
+# The package's own license: LICENSE, COPYING or EULA, with or without one extension. A suffixed name such as
+# LICENSE-libyaml is another project's license and doesn't count.
+OWN_LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|eula)(\.[a-z0-9]+)?$", re.IGNORECASE)
 # Package files that hold notices under a name TEXT_NAME doesn't match, by package id (lower case). Each must exist.
 PACKAGE_EXTRA_TEXTS = {
     # "The following software may be included in Oracle Data Provider for .NET": MIT Kerberos and other notices.
     "oracle.manageddataaccess.core": ("info.txt",),
     # Its README ends with the Bouncy Castle MIT license for code SharpCompress includes.
     "sharpcompress": ("README.md",),
+    # Its README says it "includes a modified Bzip2 library, which is licensed under the Apache Software License,
+    # Version 2.0"; that license's text is committed under bam/third-party/.
+    "bouncycastle.cryptography": ("README.md",),
 }
 # Package files left out, by package id, each with the reason. Each must exist, so the list can't go stale silently.
 PACKAGE_SKIPPED_TEXTS = {
@@ -301,11 +306,12 @@ def collect(assets_path, nupkg_path, texts_root):
 
 def control_characters(text):
     """Line numbers and code points of control characters other than tab and newline (NUL, ESC, RTF leftovers...),
-    which a terminal printing the file (bam license --third-party, bamtk#580) would act on."""
+    which a terminal printing the file (bam license --third-party, bamtk#580) would act on, and of format characters
+    (Unicode category Cf: bidi overrides, zero-width characters), which change how the text it prints reads."""
     found = []
     for number, line in enumerate(text.split("\n"), start=1):
         for character in line:
-            if character != "\t" and unicodedata.category(character) == "Cc":
+            if character != "\t" and unicodedata.category(character) in ("Cc", "Cf"):
                 found.append(f"line {number}: U+{ord(character):04X}")
                 break
     return found

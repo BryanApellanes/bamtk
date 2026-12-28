@@ -1,0 +1,5 @@
+# <file> <where it was copied from>. The package's README.md says it "includes a modified Bzip2 library, which is
+# licensed under the Apache Software License, Version 2.0", and links http://www.apache.org/licenses/. This is that
+# license's text, copied on 2026-12-27 (the URL isn't versioned; the text is the fixed Apache License 2.0) (bamtk#573).
+version 2.6.2
+Apache-LICENSE-2.0.txt https://www.apache.org/licenses/LICENSE-2.0.txt
