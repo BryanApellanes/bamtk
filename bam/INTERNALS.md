@@ -45,6 +45,8 @@ dotnet tool install --global bam-toolkit --version 2.0.0 --source ./feed
 | `GenerateServiceClientCommand` / `GenerateDecoratorCommand` | The console-independent actions behind the `generate` commands. Each validates its config, loads the target assembly and drives the matching `bam.generators` generator. |
 | `McpMenuContainer` / `McpCommand` / `McpCredentialStore` | The `mcp` menu: `login`, `tools`, `call` and `logout`. `McpCommand` does the work, and `McpCredentialStore` keeps each server's client id, DPoP key and refresh token under `~/.bam/mcp`, with a per-server lock. |
 | `DeskMenuContainer` / `DeskKeys` / `DeskKeyEntry` / `DeskLevel` | The `desk` menu: `key create` and `key show`. `DeskKeys` makes a lane's owner-desk signing key (bam.protocol `ActorKeys`, kept with `FileNamedKeyStorage` in a folder per level under `~/.bam/desk/keys`), and `DeskKeyEntry` is its entry for a level's lanes file. |
+| `DeskApi` / `DeskLaneCommands` / `DeskWatch` / `DeskPlace` | The `desk` menu's lane commands (bamtk#450). `DeskApi` signs every request to the desk's lane API with the lane's key as a version 2 proof (bam.protocol `ActorAuthRequestDecorator`); `DeskLaneCommands` posts and reads; `DeskWatch` follows the event stream and resumes; `DeskPlace` keeps each level's address and read cursors under `~/.bam/desk/levels/<level>`. |
+| `SavedScripts` / `DeskScriptRunner` | `script save` and `run`: scripts saved on the owner's PC with their records, checked by SHA-256 and run, after a y, exactly as checked, on the PC or over its own `ssh` (bam.command `ProcessCommandRunner`). |
 
 ## Dependencies
 
@@ -133,6 +135,72 @@ bam desk key show --level=dev --handle=client.vivobook.dev
 `publicKey` is the ECC key, the one bam.protocol's request proofs are signed with. `fingerprint` is `PublicKeyFingerprint.Of` of it: SHA-256 of its canonical DER SubjectPublicKeyInfo. The desk recomputes it and refuses an entry it doesn't match. The private halves never leave `~/.bam/desk/keys/<level>/`, and neither command prints or logs them. The files aren't encrypted: on Unix only you can read them, and on Windows they rely on your profile folder's permissions. Lanes on one machine run as the same user, so separate keys stop mistakes and let one lane be cut off, but don't stop a hostile session on that machine (see the design). Set `BAM_DESK_KEYS` to keep the keys somewhere else. On Windows the folder inherits its parent's permissions, so keep it under your profile, never in a shared folder.
 
 The commands are named `key-create` and `key-show`. Typing them as two words works through bam.command's two-word commands (bam.command#19).
+
+### Posting to the owner desk for a lane
+A session posts and reads for its own lane on the owner desk (threeheadz-platform#16) with `bam desk` (bamtk#450). Every request, reads included, goes to the desk's lane API under `/desk/api`, signed with the lane's key from `bam desk key create` as a `BAM-REQUEST-PROOF-2` proof for the desk's origin (bam.protocol's `ActorAuthRequestDecorator`, which also gets the desk's server token from `/actor/token`). The desk takes the lane from the key, never from the request. Redirects are never followed.
+
+> Provisional: the desk's routes (bam.sites#236) aren't deployed yet. These commands are built and tested against a stand-in that follows the agreed wire contract, and may change when the routes are on dev.
+
+Every lane command takes the same options, and prints the level, lane, key and desk it uses on stderr:
+
+```bash
+--level=dev|test|production       # required; each level has its own keys, address and cursors
+--lane=<lane> or --handle=<handle> # which key signs: the lane's default handle on this machine, or a named one
+--host=<https origin>             # optional; otherwise ~/.bam/desk/levels/<level>/settings.json "host", otherwise
+                                  # https://dev.assistant.threeheadz.com, https://test.assistant.threeheadz.com or https://assistant.threeheadz.com
+```
+
+| Command | Route | Who |
+|---|---|---|
+| `mine [--for=<lane>]` | `GET mine` | your lane; the assistant can name another |
+| `status set`, `status remove` | `POST`/`DELETE status/{id}` | the owning lane, the assistant |
+| `reminder set`, `reminder remove` | `POST`/`DELETE reminders/{id}` | the owning lane, the assistant |
+| `guide set --file=<guide.json>`, `guide remove` | `POST`/`DELETE guides/{id}` | the owning lane, the assistant |
+| `lane set` | `POST lane` | your lane, the assistant |
+| `ask` | `POST questions/{id}` | the lane it's for, the assistant |
+| `withdraw`, `result`, `picked-up` | `POST questions/{id}/withdraw`, `/result`, `/picked-up` | the lane it's for, the assistant |
+| `answers` | `GET answers?epoch=&since=` | the lane it's for, lanes named beside it, the assistant |
+| `watch` | `GET events` | events the lane may read; the assistant gets all |
+| `inbox`, `inbox reply`, `inbox seen`, `inbox done` | `GET inbox`, `POST inbox/{id}/reply`, `/state` | the assistant |
+| `summary set`, `summary remove` | `POST`/`DELETE summary/{id}` | the assistant |
+
+There is no import command, and no command answers a question, adds a note from the owner, marks a reminder done or dismisses a summary.
+
+```bash
+bam desk status set --level=dev --lane=client --id=bam-desk --version=0 --section=progress --title="bam desk in review" --links="PR|https://github.com/BryanApellanes/bamtk/pulls"
+bam desk ask --level=dev --lane=assistant --for=release-ops --id=dev-dns --version=0 --tier=P1 --text="Add dev's DNS?" --options="a=Yes*;b=Not yet" --blocks="the dev demo" --ref="Server1#508"
+bam desk answers --level=dev --lane=client
+bam desk watch --level=dev --lane=assistant
+```
+
+- **Versions.** Every write takes `--version`: 0 to create, else the version you last read. A remove sends it in the query (`DELETE status/{id}?version=N`) with no body, because proxies drop a DELETE's body; every other write sends `{version}` in its JSON body. `mine` lists the lane's status items, reminders, guides and questions, each with its id, version and title, and the lane's page (`board`) with its version and what it's doing. The desk answers `200 {version}`, and the command prints the new version on stdout. Anything else fails the command, with what to do next: `409 stale` (it changed, or the id is taken; the message names the desk's version), `409 closed` (the question is already answered, or the note's thread is full; ask again under a new id), `403`, `404`, `401` (the key isn't in that level's lanes file, or the clock is off), `413` (over the lane's size limit) and `429` (it says how long `Retry-After` asks you to wait).
+- **Lists on one line.** `--links="text|https://...;text|https://..."` (https only), `--alsoFor=web,release-ops`, `--queue="a;b"`, `--points="a;b"`, and `--options="a=Approve*;b=Wait"` with `*` after the recommended label. A guide, and a question with long background, are written as JSON and passed with `--file`; the fields are the record's, camelCase (`title`, `why`, `when`, `note`, `steps` with `text`, `links` and `script`; or `tier`, `text`, `options`, `blocks`, `ref`, `context`, `guideId`, `allowsMany`, `alsoFor`, `links`, `script`, `isProductionApproval`).
+- **For another lane.** The assistant posts for another lane with `--for=<lane>`. The desk checks it against the assistant's key; any other lane's key is refused.
+- **`answers` and `inbox`** print each answer or note, its thread and images, and the full list of what it can't start without the owner's word in the session's own tab. Every answer also says it isn't a production go. `answers` then marks as picked up the answers to your own lane's questions, and only those. The assistant marks another lane's answer with `picked-up` after passing it on.
+- **Cursors.** `answers`, `inbox` and `watch` each keep the desk's epoch and revision together, per level and key, in `~/.bam/desk/levels/<level>/`. When the desk's epoch changes (after a restore), the reply is everything from revision 0, and the command says so.
+- **`watch`** prints each event as `<epoch>.<revision> <kind> <id>`, reads the new answers when one is answered, and, for the assistant, the new notes when the Inbox changes. When the stream drops it connects again, backing off up to a minute (or as long as a `429` asks), and resumes with `Last-Event-ID`. An event from a new epoch is taken whatever its revision. The assistant's watch tells the desk it checked (`POST checked`, no body; any other lane's key is refused) on each connection. It stops on `401`, `403` or `404`, and on Ctrl+C.
+- Desk text is printed with control characters, direction marks and zero-width characters removed.
+
+### Saving and running a card's script
+Some cards and guide steps ask the owner to run something. The page never carries the script to paste: a session saves it on the owner's PC, and the card copies one short command that always looks the same, `bam desk run <id>`.
+
+```bash
+# a session, on the owner's PC
+bam desk script owner --mark                     # once, on the owner's PC
+bam desk script save --file=restart.sh --id=restart-dev --level=dev --lane=release-ops --title="Restart dev's desk" --shell=bash --host=bryan@192.168.4.44 --admin
+bam desk script save --file=step2.ps1 --guide=setup --step=2 --level=dev --lane=web --title="Install the passkey" --shell=pwsh --host=local
+
+# the owner
+bam desk run restart-dev
+bam desk run                                     # lists the saved scripts
+```
+
+- `script save` keeps the exact bytes (up to 16 KiB) in `~/.bam/desk/scripts/<id>.script`, and beside them a record: the title, the lane, who saved it (user@machine), when, its SHA-256, the shell (`bash`, `sh`, `pwsh`, `powershell` or `cmd`), the host (`local`, or an ssh destination), whether it needs an administrator, and the level. None of that comes from the desk.
+- A guide's scripted steps each get their own id: `--guide=setup --step=2` saves `setup-step-2`.
+- It refuses on any machine other than the owner's PC, and says so: the owner's PC is the one `script owner --mark` named. It refuses to replace a saved script unless given `--replace`, and refuses the same id for another level even with `--replace`.
+- `run` takes one id: 1 to 64 of A-Z, a-z, 0-9, `.`, `_` and `-`, not starting with `-`. It reads the saved bytes once and refuses if they're missing or don't match the record's SHA-256. Otherwise it shows the title, level, lane, who saved it and when, where and how it runs, whether it has run before, whether it replaced an earlier script, and the script, with every character that can't be shown written as `<U+XXXX>`. Then it waits for `y`. There's no option that skips the question.
+- It runs exactly the bytes it checked. On the PC, they're written to a private file in your temporary folder, which is removed afterwards. As an administrator, it uses `sudo` on Linux and macOS, and on Windows starts the shell elevated through UAC in its own window. On another host, it runs the PC's own `ssh -t`: the bytes travel base64-encoded on the command line into a private temporary folder on that host, which is removed when the script ends, so the script keeps the terminal for its questions and `sudo`'s password. A copy kept on that host is never used. `cmd` scripts run only on the PC.
+- It prints numbered steps and the exit code. A failed ssh connection (exit 255) is said as such. A script that ends with a non-zero code fails the command.
 
 ### Checking a catalog
 `bam catalog check` reads a `catalog.json` the way a host does, with bam.catalog's `FileCatalogSource` and `CatalogRules` (`submodules/bam.catalog/README.md`), and says whether it's sound (bamtk#517, story 4 of threeheadz-tracker#94).

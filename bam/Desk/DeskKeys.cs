@@ -160,6 +160,45 @@ namespace Bam.Desk
         }
 
         /// <summary>
+        /// Opens a key made earlier, to sign requests to the desk with it (bamtk#450). The lane comes from the key's saved
+        /// entry; given <paramref name="lane"/>, a key made for another lane is refused. Nothing is printed.
+        /// </summary>
+        /// <param name="lane">The lane, or null when <paramref name="handle"/> is given.</param>
+        /// <param name="level">The level.</param>
+        /// <param name="handle">The handle, or null for <see cref="DefaultHandle"/>.</param>
+        /// <returns>The signer; the caller disposes it.</returns>
+        /// <exception cref="ArgumentException">The level, lane or handle isn't valid, or neither a lane nor a handle is given.</exception>
+        /// <exception cref="InvalidOperationException">There's no key under the handle, or it was made for another lane.</exception>
+        public DeskSigner Open(string? lane, string? level, string? handle)
+        {
+            string checkedLevel = DeskLevel.Parse(level);
+            string? checkedLane = lane is null ? null : Lane(lane);
+            if (checkedLane is null && handle is null)
+            {
+                throw new ArgumentException("Name the lane's key: --lane=<lane>, or --handle=<handle>.");
+            }
+
+            string checkedHandle = handle is null ? Handle(null, checkedLane!, checkedLevel) : Handle(handle, checkedLane ?? "lane", checkedLevel);
+            FileNamedKeyStorage storage = Storage(checkedLevel);
+            DeskKeyEntry? saved = ReadEntry(checkedLevel, checkedHandle);
+            ActorKeys? keys = ActorKeys.Load(storage, checkedHandle);
+            if (keys is null || saved is null)
+            {
+                keys?.Dispose();
+                string what = keys is null ? "no key" : "a key but no entry naming its lane";
+                throw new InvalidOperationException($"There's {what} for the handle {checkedHandle} at the {checkedLevel} level in {storage.RootPath}. Make one with bam desk key create --lane=<lane> --level={checkedLevel}, and have its entry added to the {checkedLevel} lanes file.");
+            }
+
+            if (checkedLane is not null && !string.Equals(saved.Lane, checkedLane, StringComparison.Ordinal))
+            {
+                keys.Dispose();
+                throw new InvalidOperationException($"The {checkedLevel} key under the handle {checkedHandle} was made for the {saved.Lane} lane, not {checkedLane}.");
+            }
+
+            return new DeskSigner(saved.Lane, checkedHandle, checkedLevel, keys);
+        }
+
+        /// <summary>
         /// The handle a key gets when none is given: <c>&lt;lane&gt;.&lt;machine&gt;.&lt;level&gt;</c>, such as
         /// <c>client.vivobook.dev</c>. The machine name is lower-cased, and any character other than a letter, digit,
         /// <c>_</c> or <c>-</c> becomes <c>-</c>, so a handle always splits into three parts at its dots.
