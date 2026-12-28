@@ -6,7 +6,8 @@ namespace Bam.Legal
     /// <summary>
     /// The legal notices GPL section 5(d) asks an interactive program to show (bamtk#580): <c>bam --version</c> prints the
     /// version, the copyright line and the no-warranty notice; <c>bam license</c> prints the shipped LICENSE and
-    /// <c>bam license --third-party</c> the shipped third-party notices, byte for byte. Nothing is compiled in: a missing
+    /// <c>bam license --third-party</c> the shipped third-party notices, byte for byte (<c>--path</c> prints the file's
+    /// full path instead). Nothing is compiled in: a missing
     /// file is reported by name, with exit code 1.
     /// </summary>
     public sealed class LegalNotices
@@ -19,6 +20,9 @@ namespace Bam.Legal
 
         /// <summary>The <c>license</c> option that prints the third-party notices instead.</summary>
         public const string ThirdPartyOption = "--third-party";
+
+        /// <summary>The <c>license</c> option that prints the file's full path instead of its contents.</summary>
+        public const string PathOption = "--path";
 
         /// <summary>The copyright holder and years, as the LICENSE states them.</summary>
         public const string Copyright = "Copyright (C) 2015-2026 Bryan Apellanes";
@@ -37,11 +41,14 @@ namespace Bam.Legal
         /// <summary>The usage <c>bam license --help</c> prints.</summary>
         public static readonly string Usage = string.Join(Environment.NewLine, new string[]
         {
-            "Usage: bam license [--third-party]",
+            "Usage: bam license [--third-party] [--path]",
             "",
             "  bam license                 Print the license (LICENSE) shipped with bam-toolkit.",
             "  bam license --third-party   Print the notices for the third-party libraries it ships ("
-                + LegalNoticeFiles.ThirdPartyNotices + ")."
+                + LegalNoticeFiles.ThirdPartyNotices + ").",
+            "  --path                      Print the file's full path instead of its contents.",
+            "",
+            "The notices are long; page them with: bam license --third-party | more"
         }) + Environment.NewLine;
 
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
@@ -103,7 +110,7 @@ namespace Bam.Legal
         }
 
         /// <summary>
-        /// Runs <c>bam --version</c> or <c>bam license [--third-party]</c>; any other arguments are left to the rest of the CLI.
+        /// Runs <c>bam --version</c> or <c>bam license [--third-party] [--path]</c>; any other arguments are left to the rest of the CLI.
         /// </summary>
         /// <param name="arguments">The command-line arguments.</param>
         /// <returns>The exit code, or null when the arguments aren't a legal-notice command.</returns>
@@ -133,14 +140,12 @@ namespace Bam.Legal
                 return 0;
             }
 
-            if (options.Length == 0)
+            bool thirdParty = options.Count(IsThirdPartyOption) == 1;
+            bool pathOnly = options.Count(IsPathOption) == 1;
+            int known = (thirdParty ? 1 : 0) + (pathOnly ? 1 : 0);
+            if (known == options.Length)
             {
-                return Print(LegalNoticeFiles.License);
-            }
-
-            if (options.Length == 1 && IsThirdPartyOption(options[0]))
-            {
-                return Print(LegalNoticeFiles.ThirdPartyNotices);
+                return Print(thirdParty ? LegalNoticeFiles.ThirdPartyNotices : LegalNoticeFiles.License, pathOnly);
             }
 
             _error.Write($"bam license: unknown argument '{string.Join(" ", options)}'.{Environment.NewLine}{Environment.NewLine}{Usage}");
@@ -153,7 +158,17 @@ namespace Bam.Legal
                 || string.Equals(option, "/third-party", StringComparison.OrdinalIgnoreCase);
         }
 
-        private int Print(string fileName)
+        private static bool IsPathOption(string option)
+        {
+            return string.Equals(option, PathOption, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(option, "/path", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Copies the shipped file to the output unchanged, or with <paramref name="pathOnly"/> writes its full path and a
+        /// new line. A missing or empty file is reported on the error writer by name, with exit code 1.
+        /// </summary>
+        private int Print(string fileName, bool pathOnly)
         {
             string? path = _locator.Find(fileName);
             if (path == null)
@@ -171,6 +186,12 @@ namespace Bam.Legal
             {
                 _error.WriteLine($"bam license: {path} is empty.");
                 return 1;
+            }
+
+            if (pathOnly)
+            {
+                WriteText(path + Environment.NewLine);
+                return 0;
             }
 
             using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))

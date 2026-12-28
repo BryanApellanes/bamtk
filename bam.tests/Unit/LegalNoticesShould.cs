@@ -56,7 +56,14 @@ namespace Bam.Tests.Unit
                     string folder = TempFolder();
                     File.WriteAllBytes(Path.Combine(folder, LegalNoticeFiles.License), LicenseBytes);
                     File.WriteAllBytes(Path.Combine(folder, LegalNoticeFiles.ThirdPartyNotices), NoticesBytes);
-                    return new PrintOutcome(Run(folder, "license"), Run(folder, "license", "--third-party"), Run(folder, "license", "/third-party"));
+                    return new PrintOutcome(
+                        Run(folder, "license"),
+                        Run(folder, "license", "--third-party"),
+                        Run(folder, "license", "/third-party"),
+                        Run(folder, "license", "--path"),
+                        Run(folder, "license", "--path", "--third-party"),
+                        Run(folder, "license", "--path", "--path"),
+                        folder);
                 })
                 .TheTest
                 .ShouldPass<PrintOutcome>((because, outcome) =>
@@ -66,6 +73,9 @@ namespace Bam.Tests.Unit
                     because.ItsTrue($"bam license --third-party exits 0 ({outcome.ThirdParty.ExitCode}: {outcome.ThirdParty.Error})", outcome.ThirdParty.ExitCode == 0);
                     because.ItsTrue("and prints the notices byte for byte", outcome.ThirdParty.Bytes.SequenceEqual(NoticesBytes));
                     because.ItsTrue("the Windows-style /third-party works too", outcome.WindowsStyle.ExitCode == 0 && outcome.WindowsStyle.Bytes.SequenceEqual(NoticesBytes));
+                    because.ItsTrue($"--path prints LICENSE's full path and a new line ({outcome.LicensePath.Output})", outcome.LicensePath.ExitCode == 0 && outcome.LicensePath.Output == Path.Combine(outcome.Folder, LegalNoticeFiles.License) + Environment.NewLine);
+                    because.ItsTrue($"--path with --third-party, in either order, prints the notices' path ({outcome.NoticesPath.Output})", outcome.NoticesPath.ExitCode == 0 && outcome.NoticesPath.Output == Path.Combine(outcome.Folder, LegalNoticeFiles.ThirdPartyNotices) + Environment.NewLine);
+                    because.ItsTrue($"a repeated option is rejected ({outcome.Repeated.Error})", outcome.Repeated.ExitCode == 1 && outcome.Repeated.Bytes.Length == 0);
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -79,7 +89,7 @@ namespace Bam.Tests.Unit
                     string empty = TempFolder();
                     string folder = TempFolder();
                     File.WriteAllBytes(Path.Combine(empty, LegalNoticeFiles.License), new byte[] { });
-                    return new MissingOutcome(Run(folder, "license"), Run(folder, "license", "--third-party"), Run(empty, "license"), folder);
+                    return new MissingOutcome(Run(folder, "license"), Run(folder, "license", "--third-party"), Run(empty, "license"), Run(folder, "license", "--third-party", "--path"), folder);
                 })
                 .TheTest
                 .ShouldPass<MissingOutcome>((because, outcome) =>
@@ -89,6 +99,7 @@ namespace Bam.Tests.Unit
                     because.ItsTrue("and the folder it looked in", outcome.License.Error.Contains(outcome.Folder, StringComparison.Ordinal));
                     because.ItsTrue("with nothing on standard output", outcome.License.Bytes.Length == 0);
                     because.ItsTrue($"missing notices exit 1 and are named ({outcome.ThirdParty.Error})", outcome.ThirdParty.ExitCode == 1 && outcome.ThirdParty.Error.Contains($"bam license: {LegalNoticeFiles.ThirdPartyNotices} wasn't found.", StringComparison.Ordinal) && outcome.ThirdParty.Bytes.Length == 0);
+                    because.ItsTrue($"--path for a missing file exits 1 and names it, printing no path ({outcome.MissingPath.Error})", outcome.MissingPath.ExitCode == 1 && outcome.MissingPath.Error.Contains($"{LegalNoticeFiles.ThirdPartyNotices} wasn't found.", StringComparison.Ordinal) && outcome.MissingPath.Bytes.Length == 0);
                     because.ItsTrue($"an empty LICENSE exits 1 and says so ({outcome.Empty.Error})", outcome.Empty.ExitCode == 1 && outcome.Empty.Error.Contains("is empty.", StringComparison.Ordinal) && outcome.Empty.Bytes.Length == 0);
                 })
                 .SoBeHappy()
@@ -238,9 +249,9 @@ namespace Bam.Tests.Unit
 
         private sealed record VersionOutcome(RunResult Version, string ToolVersion);
 
-        private sealed record PrintOutcome(RunResult License, RunResult ThirdParty, RunResult WindowsStyle);
+        private sealed record PrintOutcome(RunResult License, RunResult ThirdParty, RunResult WindowsStyle, RunResult LicensePath, RunResult NoticesPath, RunResult Repeated, string Folder);
 
-        private sealed record MissingOutcome(RunResult License, RunResult ThirdParty, RunResult Empty, string Folder);
+        private sealed record MissingOutcome(RunResult License, RunResult ThirdParty, RunResult Empty, RunResult MissingPath, string Folder);
 
         private sealed record ArgumentsOutcome(RunResult Help, RunResult Unknown, RunResult Other, RunResult WrongCase, RunResult None);
 

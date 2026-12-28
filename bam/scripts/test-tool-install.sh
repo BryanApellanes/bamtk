@@ -133,6 +133,11 @@ echo "== bam license prints the package's LICENSE byte for byte"
 # The installed tool finds LICENSE at the package root, not beside its assemblies (bamtk#580).
 run_bam license > "$WORK/license.out" || fail "bam license exited non-zero"
 cmp -s "$WORK/license.out" "$UNPACKED/LICENSE" || fail "bam license doesn't match the package's LICENSE"
+LICENSE_PATH="$(run_bam license --path | tr -d '\r')" || fail "bam license --path exited non-zero"
+case "$LICENSE_PATH" in
+    *LICENSE) ;;
+    *) fail "bam license --path doesn't name LICENSE: $LICENSE_PATH" ;;
+esac
 
 echo "== bam license --third-party prints the notices, or names them when the package has none"
 NOTICES="THIRD-PARTY-NOTICES.txt"

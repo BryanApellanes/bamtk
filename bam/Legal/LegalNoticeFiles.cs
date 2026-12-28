@@ -9,8 +9,8 @@ namespace Bam.Legal
         public const string License = "LICENSE";
 
         /// <summary>
-        /// The third-party notices. bamtk#573 plans this name, at the package root; until it ships, <c>bam license
-        /// --third-party</c> reports the file missing.
+        /// The third-party notices, packed at the package root beside LICENSE by bamtk#581 (for bamtk#573). A package
+        /// without it makes <c>bam license --third-party</c> report the file missing.
         /// </summary>
         public const string ThirdPartyNotices = "THIRD-PARTY-NOTICES.txt";
     }
