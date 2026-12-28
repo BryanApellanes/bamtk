@@ -106,7 +106,7 @@ namespace Bam.Tests.TestClasses
         /// <summary>Stores a question, as if the lane had asked it.</summary>
         internal void PutQuestion(string id, string lane, long version, bool answered)
         {
-            _records["questions/" + id] = new StoredRecord(lane, version, answered, "{}");
+            _records["questions/" + id] = new StoredRecord(lane, version, answered, new JsonObject { ["text"] = "Ship " + id + "?" }.ToJsonString());
         }
 
         internal string Answer(string id, string lane, long version, long revision, params string[] alsoFor)
@@ -407,18 +407,22 @@ namespace Bam.Tests.TestClasses
             JsonObject mine = new JsonObject { ["epoch"] = Epoch, ["revision"] = Revision(), ["lane"] = lane };
             foreach (string kind in new[] { "status", "reminders", "guides", "questions" })
             {
-                mine[kind] = new JsonArray(_records.Where(pair => pair.Value.Lane == lane && pair.Key.StartsWith(kind + "/", StringComparison.Ordinal)).Select(pair => (JsonNode)new JsonObject
-                {
-                    ["id"] = pair.Key.Split('/')[1],
-                    ["version"] = pair.Value.Version,
-                    ["title"] = JsonNode.Parse(pair.Value.Json)?["title"]?.GetValue<string>(),
-                }).ToArray());
+                // Full records, as backend-svc sends them: questions carry "text", the rest "title".
+                mine[kind] = new JsonArray(_records.Where(pair => pair.Value.Lane == lane && pair.Key.StartsWith(kind + "/", StringComparison.Ordinal)).Select(pair => (JsonNode)FullRecord(pair.Key, pair.Value)).ToArray());
             }
 
             mine["board"] = _records.TryGetValue("lane/" + lane, out StoredRecord? board)
                 ? new JsonObject { ["lane"] = lane, ["version"] = board.Version, ["now"] = JsonNode.Parse(board.Json)?["now"]?.GetValue<string>() }
                 : null;
             return Reply(HttpStatusCode.OK, mine);
+        }
+
+        private static JsonObject FullRecord(string key, StoredRecord stored)
+        {
+            JsonObject record = JsonNode.Parse(stored.Json) as JsonObject ?? new JsonObject();
+            record["id"] = key.Split('/')[1];
+            record["version"] = stored.Version;
+            return record;
         }
 
         private HttpResponseMessage AnswersSince(LaneKey key, Dictionary<string, string> parameters)

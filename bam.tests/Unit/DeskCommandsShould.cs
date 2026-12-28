@@ -139,6 +139,7 @@ namespace Bam.Tests.Unit
                     using DeskWorld assistant = client.Another("assistant");
                     client.Run(commands => commands.WriteAsync(HttpMethod.Post, "status/s1", Status(0)));
                     client.Run(commands => commands.WriteAsync(HttpMethod.Post, "lane", DeskJson.Bytes(new LaneBody(0, "client", "the bam CLI", "building bam desk", Array.Empty<string>(), null))));
+                    client.Server.PutQuestion("q1", "client", 1, false);
                     client.Run(commands => commands.MineAsync(null));
                     DeskReply laneChecked = client.Run(commands => commands.Api.SendAsync(HttpMethod.Post, "checked", null));
                     DeskReply assistantChecked = assistant.Run(commands => commands.Api.SendAsync(HttpMethod.Post, "checked", null));
@@ -148,7 +149,8 @@ namespace Bam.Tests.Unit
                 .ShouldPass<MineOutcome>((because, outcome) =>
                 {
                     because.ItsTrue($"mine lists the status item with its version and title ({outcome.Printed})", outcome.Printed.Contains("s1  version 1  Building", StringComparison.Ordinal));
-                    because.ItsTrue("mine lists every kind, empty ones included", outcome.Printed.Contains("reminders: 0", StringComparison.Ordinal) && outcome.Printed.Contains("guides: 0", StringComparison.Ordinal) && outcome.Printed.Contains("questions: 0", StringComparison.Ordinal));
+                    because.ItsTrue("mine lists every kind, empty ones included", outcome.Printed.Contains("reminders: 0", StringComparison.Ordinal) && outcome.Printed.Contains("guides: 0", StringComparison.Ordinal));
+                    because.ItsTrue($"mine lists a question by its text, since questions have no title ({outcome.Printed})", outcome.Printed.Contains("questions: 1", StringComparison.Ordinal) && outcome.Printed.Contains("q1  version 1  Ship q1?", StringComparison.Ordinal));
                     because.ItsTrue("the board is shown by what the lane is doing", outcome.Printed.Contains("board: version 1  building bam desk", StringComparison.Ordinal));
                     because.ItsTrue("a lane's POST checked is forbidden", outcome.LaneChecked == DeskOutcome.Forbidden);
                     because.ItsTrue($"the assistant's is saved, with checkedAt ({outcome.AssistantBody})", outcome.AssistantChecked == DeskOutcome.Saved && outcome.AssistantBody.Contains("checkedAt", StringComparison.Ordinal));

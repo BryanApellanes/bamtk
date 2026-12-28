@@ -79,7 +79,9 @@ namespace Bam.Desk
                 Output.WriteLine($"{kind}: {items.Count}");
                 foreach (JsonNode? item in items)
                 {
-                    Output.WriteLine($"  {DeskText.Line(Field(item, "id") ?? "?")}  version {DeskText.Line(Field(item, "version") ?? "?")}  {DeskText.Line(Field(item, "title") ?? string.Empty)}");
+                    // Questions carry their words in "text"; every other record has a "title".
+                    string label = Field(item, kind == "questions" ? "text" : "title") ?? string.Empty;
+                    Output.WriteLine($"  {DeskText.Line(Field(item, "id") ?? "?")}  version {DeskText.Line(Field(item, "version") ?? "?")}  {DeskText.Line(label)}");
                 }
             }
 
