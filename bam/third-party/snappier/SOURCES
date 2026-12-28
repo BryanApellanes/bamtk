@@ -1,4 +1,5 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+version 1.3.1
 COPYING.txt https://github.com/brantburnett/Snappier/blob/96b68fd6f46c5693c5670fda97334ab50d752ced/COPYING.txt

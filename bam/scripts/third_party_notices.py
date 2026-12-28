@@ -31,6 +31,7 @@ import os
 import posixpath
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ElementTree
 import zipfile
 
@@ -42,9 +43,25 @@ DEFAULT_TEXTS = os.path.join(BAM, "third-party")
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 TARGET_FRAMEWORK = "net10.0"
 TOOL_ROOT = "tools/" + TARGET_FRAMEWORK + "/any/"
-BINARY = re.compile(r"\.(dll|exe|so|dylib)$", re.IGNORECASE)
+BINARY = re.compile(r"\.(dll|exe|dylib)$|\.so(\.[0-9]+)*$", re.IGNORECASE)
 TEXT_NAME = re.compile(r"^(licen[cs]e|notice|third[-_]?party[-_]?notices?|thirdpartynotices|copying|eula)([-_.].*)?$",
                        re.IGNORECASE)
+OWN_LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|eula)([-_.].*)?$", re.IGNORECASE)
+# Package files that hold notices under a name TEXT_NAME doesn't match, by package id (lower case). Each must exist.
+PACKAGE_EXTRA_TEXTS = {
+    # "The following software may be included in Oracle Data Provider for .NET": MIT Kerberos and other notices.
+    "oracle.manageddataaccess.core": ("info.txt",),
+    # Its README ends with the Bouncy Castle MIT license for code SharpCompress includes.
+    "sharpcompress": ("README.md",),
+}
+# Package files left out, by package id, each with the reason. Each must exist, so the list can't go stale silently.
+PACKAGE_SKIPPED_TEXTS = {
+    # RTF markup (with a NUL byte). The same license and notices as plain text are committed under bam/third-party/.
+    "microsoft.codeanalysis.common": {"ThirdPartyNotices.rtf": "RTF"},
+    "microsoft.codeanalysis.csharp": {"ThirdPartyNotices.rtf": "RTF"},
+}
+# Texts that hold the package's own license under a notice-like name, by package id. Empty today.
+OWN_LICENSE_IN = {}
 SKIP_DIRS = ("lib/", "ref/", "runtimes/", "build/", "buildtransitive/", "analyzers/", "contentfiles/", "tools/")
 FILES_LINE = "Files: "
 RULE = "=" * 100
@@ -65,6 +82,7 @@ class Package:
         self.copyright = ""
         self.authors = ""
         self.texts = []
+        self.own_license = False
 
 
 def fail(message):
@@ -188,6 +206,9 @@ def read_nuspec(package):
 
 
 def package_texts(package, license_file):
+    key = package.name.lower()
+    skipped = PACKAGE_SKIPPED_TEXTS.get(key, {})
+    extras = PACKAGE_EXTRA_TEXTS.get(key, ())
     found = []
     for directory, subdirs, files in os.walk(package.path):
         relative_dir = os.path.relpath(directory, package.path).replace(os.sep, "/")
@@ -195,23 +216,36 @@ def package_texts(package, license_file):
         subdirs[:] = sorted(d for d in subdirs if not (relative_dir + d + "/").lower().startswith(SKIP_DIRS))
         for name in sorted(files):
             relative = relative_dir + name
-            if TEXT_NAME.match(name) or relative == license_file.replace("\\", "/"):
+            if TEXT_NAME.match(name) or relative == license_file.replace("\\", "/") or relative in extras:
                 found.append(relative)
+    for relative in list(extras) + list(skipped):
+        if relative not in found:
+            fail(f"{package.name} {package.version} has no {relative}, which this script names for it; update "
+                 f"PACKAGE_EXTRA_TEXTS or PACKAGE_SKIPPED_TEXTS")
     texts = []
-    for relative in sorted(set(found), key=str.lower):
+    for relative in sorted(set(found) - set(skipped), key=str.lower):
         texts.append((f"{relative} in the {package.name} {package.version} package",
-                      read_text(os.path.join(package.path, relative))))
+                      read_text(os.path.join(package.path, relative)),
+                      is_own_license(key, relative)))
     return texts
 
 
+def is_own_license(key, relative):
+    """True when the text is the package's own license: a LICENSE, COPYING or EULA file, or one named in OWN_LICENSE_IN.
+    A notice file (NOTICE, THIRD-PARTY-NOTICES, info.txt) lists other people's terms and doesn't count."""
+    return bool(OWN_LICENSE_NAME.match(posixpath.basename(relative))) or relative in OWN_LICENSE_IN.get(key, ())
+
+
 def committed_texts(package, texts_root):
-    folder = os.path.join(texts_root, package.name.lower())
+    key = package.name.lower()
+    folder = os.path.join(texts_root, key)
     if not os.path.isdir(folder):
         return []
     sources_path = os.path.join(folder, "SOURCES")
     if not os.path.isfile(sources_path):
         fail(f"{folder} has no SOURCES file naming where its texts come from")
     sources = {}
+    version = None
     for line in read_text(sources_path).splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
@@ -219,14 +253,23 @@ def committed_texts(package, texts_root):
         name, separator, source = line.partition(" ")
         if not separator or not source.strip():
             fail(f"{sources_path}: '{line}' isn't '<file> <source>'")
-        sources[name] = source.strip()
+        if name == "version":
+            version = source.strip()
+        else:
+            sources[name] = source.strip()
+    if version is None:
+        fail(f"{sources_path} has no 'version <package version>' line saying which version its texts are for")
+    if version != package.version:
+        fail(f"{sources_path} is for {package.name} {version}, but {package.version} is restored: copy the texts "
+             f"{package.version} points to, and update its version line")
     names = sorted(name for name in os.listdir(folder) if name != "SOURCES")
     texts = []
     for name in names:
         if name not in sources:
             fail(f"{sources_path} doesn't say where {name} comes from")
-        texts.append((f"{sources[name]} (copied to bam/third-party/{package.name.lower()}/{name})",
-                      read_text(os.path.join(folder, name))))
+        texts.append((f"{sources[name]} (copied to bam/third-party/{key}/{name})",
+                      read_text(os.path.join(folder, name)),
+                      is_own_license(key, name)))
     for name in sources:
         if name not in names:
             fail(f"{sources_path} names {name}, which isn't in {folder}")
@@ -248,10 +291,24 @@ def collect(assets_path, nupkg_path, texts_root):
         package.shipped = list(package.assets)
     for package in shipped:
         license_file = read_nuspec(package)
-        package.texts = package_texts(package, license_file) + committed_texts(package, texts_root)
+        texts = package_texts(package, license_file) + committed_texts(package, texts_root)
+        package.own_license = any(own for _, _, own in texts)
+        package.texts = [(origin, text) for origin, text, _ in texts]
     shipped.sort(key=lambda p: p.name.lower())
     third_party = sorted(binary for binary in binaries if binary in owners)
     return shipped, third_party, packed_notices
+
+
+def control_characters(text):
+    """Line numbers and code points of control characters other than tab and newline (NUL, ESC, RTF leftovers...),
+    which a terminal printing the file (bam license --third-party, bamtk#580) would act on."""
+    found = []
+    for number, line in enumerate(text.split("\n"), start=1):
+        for character in line:
+            if character != "\t" and unicodedata.category(character) == "Cc":
+                found.append(f"line {number}: U+{ord(character):04X}")
+                break
+    return found
 
 
 def render(packages):
@@ -333,16 +390,23 @@ def main(argv):
 
     packages, third_party, packed_notices = collect(args.assets, args.package, args.texts)
     expected = render(packages)
+    controls = control_characters(expected)
+    if controls:
+        fail("a text holds control characters (" + "; ".join(controls[:5]) + "); commit a plain-text copy under "
+             "bam/third-party/ and skip the file in PACKAGE_SKIPPED_TEXTS")
+    unlicensed = [f"{package.name} {package.version}" for package in packages if not package.own_license]
     if args.mode == "write":
         with open(args.notices, "w", encoding="utf-8", newline="\n") as file:
             file.write(expected)
         print(f"wrote {args.notices}: {len(packages)} packages, {len(third_party)} files")
-        for package in packages:
-            if not package.texts:
-                print(f"  no text for {package.name} {package.version} (declared: {package.license or 'none'})")
+        for name in unlicensed:
+            print(f"  no license text of its own for {name}: commit one under bam/third-party/ ('check' fails)")
         return 0
 
     problems = []
+    if unlicensed:
+        problems.append("no license text of their own (a notice file listing other people's terms doesn't count): "
+                        + ", ".join(unlicensed) + "; commit each package's license under bam/third-party/<id>/")
     if packed_notices is None:
         problems.append(f"the package has no {NOTICES_NAME} at its root")
     else:
@@ -353,6 +417,8 @@ def main(argv):
     if committed is None:
         problems.append(f"{args.notices} doesn't exist")
     else:
+        if control_characters(committed):
+            problems.append(f"{args.notices} holds control characters: " + "; ".join(control_characters(committed)[:5]))
         if packed_notices is not None and packed_notices != committed:
             problems.append(f"the packed {NOTICES_NAME} differs from {args.notices}")
         if committed != expected:

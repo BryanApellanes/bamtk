@@ -51,8 +51,10 @@
   <ItemGroup>
     <None Include="..\LICENSE" Pack="true" PackagePath="\" />
     <!-- The bundled packages' license and notice texts, written by scripts/third_party_notices.py and checked against
-         the packed files by scripts/test-tool-install.sh (bamtk#573). -->
-    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+         the packed files by scripts/test-tool-install.sh (bamtk#573). Copied to the build output so bam's
+         third-party license command (bamtk#580) works from a build; not to publish, so the package holds it once, at
+         its root. -->
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

@@ -1,4 +1,5 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+version 3.32.0
 LICENSE https://github.com/protocolbuffers/protobuf/blob/4fbd1111a292d04746c732573025e3251de0bb9c/LICENSE

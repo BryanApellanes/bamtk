@@ -1,5 +1,6 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+version 7.5.0
 LICENSE.txt https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/LICENSE.txt
 ThirdPartyNotice.txt https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/afeb7e5685e8b9f30cda18c85f0cd7d9e85fa495/ThirdPartyNotice.txt

@@ -1,4 +1,5 @@
 # <file> <where it was copied from>.
 # The package carries no license or notice file. These are the license and notice files at the root of the source
 # repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+version 0.48.1
 LICENSE.txt https://github.com/adamhathcock/sharpcompress/blob/063e0daa150c1ff0241678d630f4e67c12b1e4aa/LICENSE.txt

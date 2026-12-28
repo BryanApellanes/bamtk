@@ -88,6 +88,11 @@ class Fixture:
 
 class ThirdPartyNoticesTest(unittest.TestCase):
     def setUp(self):
+        self.saved = (third_party_notices.PACKAGE_EXTRA_TEXTS, third_party_notices.PACKAGE_SKIPPED_TEXTS,
+                      third_party_notices.OWN_LICENSE_IN)
+        third_party_notices.PACKAGE_EXTRA_TEXTS = {}
+        third_party_notices.PACKAGE_SKIPPED_TEXTS = {}
+        third_party_notices.OWN_LICENSE_IN = {}
         self.root = tempfile.mkdtemp()
         self.fixture = Fixture(self.root)
         f = self.fixture
@@ -106,7 +111,7 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         with open(os.path.join(beta, "COPYING"), "w", encoding="utf-8") as file:
             file.write("Beta notice\n")
         with open(os.path.join(beta, "SOURCES"), "w", encoding="utf-8") as file:
-            file.write("# fixture\nCOPYING https://example.invalid/beta/COPYING\n")
+            file.write("# fixture\nversion 2.0.0\nCOPYING https://example.invalid/beta/COPYING\n")
         self.binaries = ["Alpha.dll", "Beta.dll", "Shared.dll", "bam.dll"]
         f.pack(self.binaries, None)
         code, output = f.run("write")
@@ -114,7 +119,21 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         f.pack(self.binaries, f.read_notices())
 
     def tearDown(self):
+        (third_party_notices.PACKAGE_EXTRA_TEXTS, third_party_notices.PACKAGE_SKIPPED_TEXTS,
+         third_party_notices.OWN_LICENSE_IN) = self.saved
         shutil.rmtree(self.root)
+
+    def add_and_write(self, name, files, binaries=None):
+        """Adds a package that ships name.dll, writes and packs; returns write's exit code and output."""
+        f = self.fixture
+        f.package(name, "1.0.0", [name + ".dll"], "<license type=\"expression\">MIT</license>", files)
+        f.write_assets()
+        self.binaries = self.binaries + [name + ".dll"] + (binaries or [])
+        f.pack(self.binaries, None)
+        code, output = f.run("write")
+        if code == 0:
+            f.pack(self.binaries, f.read_notices())
+        return code, output
 
     def test_write_lists_shipped_packages_with_their_texts(self):
         notices = self.fixture.read_notices()
@@ -179,6 +198,85 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         code, output = f.run("check")
         self.assertEqual(code, 2, output)
         self.assertIn("doesn't say where EXTRA comes from", output)
+
+
+    def test_check_fails_on_a_package_with_only_a_third_party_notice(self):
+        code, output = self.add_and_write("NoticeOnly", {"THIRD-PARTY-NOTICES.TXT": "Other people's terms\n"})
+        self.assertEqual(code, 0, output)
+        self.assertIn("no license text of its own for NoticeOnly 1.0.0", output)
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 1, output)
+        self.assertIn("no license text of their own", output)
+        self.assertIn("NoticeOnly 1.0.0", output)
+
+    def test_check_fails_on_a_package_with_no_text(self):
+        code, output = self.add_and_write("Bare", {})
+        self.assertEqual(code, 0, output)
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 1, output)
+        self.assertIn("Bare 1.0.0", output)
+
+    def test_a_named_own_license_counts(self):
+        third_party_notices.OWN_LICENSE_IN = {"named": ("NOTICE.txt",)}
+        code, output = self.add_and_write("Named", {"NOTICE.txt": "Named's own license\n"})
+        self.assertEqual(code, 0, output)
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 0, output)
+
+    def test_an_extra_package_text_is_included(self):
+        third_party_notices.PACKAGE_EXTRA_TEXTS = {"driver": ("info.txt",)}
+        code, output = self.add_and_write("Driver", {"LICENSE.txt": "Driver license\n",
+                                                     "info.txt": "Kerberos notice\n", "README.md": "not this\n"})
+        self.assertEqual(code, 0, output)
+        notices = self.fixture.read_notices()
+        self.assertIn("Kerberos notice", notices)
+        self.assertIn("info.txt in the Driver 1.0.0 package", notices)
+        self.assertNotIn("not this", notices)
+        code, output = self.fixture.run("check")
+        self.assertEqual(code, 0, output)
+
+    def test_a_named_extra_text_that_is_missing_fails(self):
+        third_party_notices.PACKAGE_EXTRA_TEXTS = {"driver": ("info.txt",)}
+        code, output = self.add_and_write("Driver", {"LICENSE.txt": "Driver license\n"})
+        self.assertEqual(code, 2, output)
+        self.assertIn("has no info.txt", output)
+
+    def test_control_characters_are_refused(self):
+        code, output = self.add_and_write("Rtf", {"LICENSE.txt": "Rtf license\n",
+                                                  "ThirdPartyNotices.rtf": "{\\rtf1 notices}\x00\n"})
+        self.assertEqual(code, 2, output)
+        self.assertIn("control characters", output)
+        self.assertIn("U+0000", output)
+
+    def test_a_skipped_text_is_left_out(self):
+        third_party_notices.PACKAGE_SKIPPED_TEXTS = {"rtf": {"ThirdPartyNotices.rtf": "RTF"}}
+        code, output = self.add_and_write("Rtf", {"LICENSE.txt": "Rtf license\n",
+                                                  "ThirdPartyNotices.rtf": "{\\rtf1 notices}\x00\n"})
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("rtf1", self.fixture.read_notices())
+
+    def test_check_fails_on_control_characters_in_the_committed_file(self):
+        f = self.fixture
+        with open(f.notices, "a", encoding="utf-8") as file:
+            file.write("\x1b[31m\n")
+        code, output = f.run("check")
+        self.assertEqual(code, 1, output)
+        self.assertIn("U+001B", output)
+
+    def test_a_committed_text_for_another_version_fails(self):
+        f = self.fixture
+        with open(os.path.join(f.texts, "beta", "SOURCES"), "w", encoding="utf-8") as file:
+            file.write("version 1.9.0\nCOPYING https://example.invalid/beta/COPYING\n")
+        code, output = f.run("check")
+        self.assertEqual(code, 2, output)
+        self.assertIn("is for Beta 1.9.0, but 2.0.0 is restored", output)
+
+    def test_a_versioned_shared_library_is_checked(self):
+        f = self.fixture
+        f.pack(self.binaries + ["runtimes/linux-x64/native/libstray.so.1"], f.read_notices())
+        code, output = f.run("check")
+        self.assertEqual(code, 2, output)
+        self.assertIn("libstray.so.1", output)
 
 
 if __name__ == "__main__":
