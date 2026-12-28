@@ -79,6 +79,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "bam.data.repositories", "ba
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "bam.data.repositories.tests", "submodules\bam.data.repositories\bam.data.repositories.tests\bam.data.repositories.tests.csproj", "{5619EA95-3456-418A-83D4-EE18E7766559}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "bam.data.repositories.mongo", "submodules\bam.data.repositories\bam.data.repositories.mongo\bam.data.repositories.mongo.csproj", "{48D9A5E4-6404-449B-8486-EC69288E8FA2}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "bam.data.repositories.mongo.tests", "submodules\bam.data.repositories\bam.data.repositories.mongo.tests\bam.data.repositories.mongo.tests.csproj", "{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "bam.base.services", "bam.base.services", "{00CA5E7D-9BCF-42EF-B6FB-2F080F060AD0}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "bam.caching", "bam.caching", "{09502115-689D-434A-89E1-AA7E6CACCB62}"
@@ -2745,6 +2749,30 @@ Global
 		{0B252C18-B507-4ACA-8A16-69E4868F244E}.Release|x64.Build.0 = Release|Any CPU
 		{0B252C18-B507-4ACA-8A16-69E4868F244E}.Release|x86.ActiveCfg = Release|Any CPU
 		{0B252C18-B507-4ACA-8A16-69E4868F244E}.Release|x86.Build.0 = Release|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Debug|x64.Build.0 = Debug|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Debug|x86.Build.0 = Debug|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Release|x64.ActiveCfg = Release|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Release|x64.Build.0 = Release|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Release|x86.ActiveCfg = Release|Any CPU
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2}.Release|x86.Build.0 = Release|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Debug|x64.Build.0 = Debug|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Debug|x86.Build.0 = Debug|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Release|x64.ActiveCfg = Release|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Release|x64.Build.0 = Release|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Release|x86.ActiveCfg = Release|Any CPU
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -2978,6 +3006,8 @@ Global
 		{DA49952F-4954-40F7-BB6A-A873EEE8B5BC} = {1E4DC9B9-FABF-3159-AE26-7E95D43A4EF1}
 		{4E37D412-6BCF-4339-AB4E-CB6D44C29A12} = {0B7D20EA-35B3-48A0-B8EF-407F9849F939}
 		{0B252C18-B507-4ACA-8A16-69E4868F244E} = {0B7D20EA-35B3-48A0-B8EF-407F9849F939}
+		{48D9A5E4-6404-449B-8486-EC69288E8FA2} = {AFA4FE74-59A0-45E7-92EF-806858BD1BDB}
+		{8FECAE70-98A2-4B46-BFC0-CD6C9B6A15E5} = {AFA4FE74-59A0-45E7-92EF-806858BD1BDB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {128B88FB-74C7-4070-AD2C-1D67B387BD42}
