@@ -151,6 +151,25 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void MarkAToolHiddenByABuiltInOfTheSameName()
+        {
+            BuiltInCommand license = new BuiltInCommand("license", "Print the license", "Usage: bam license");
+            When.A<CommandHelp>("marks a toolkit tool that a built-in command of the same name hides",
+                CreateHelp(new BuiltInCommand[] { license }, "license", "db"),
+                (help) => new HiddenOutcome(help.ToolNames.ToList(), help.HiddenToolNames.ToList(), help.Render(), help.Answer(new string[] { "license" })))
+            .TheTest
+            .ShouldPass<HiddenOutcome>((because, outcome) =>
+            {
+                because.ItsTrue("the hidden tool isn't listed as runnable", !outcome.Runnable.Contains("license") && outcome.Runnable.Contains("db"));
+                because.ItsTrue("the hidden tool is recorded", outcome.Hidden.Count == 1 && outcome.Hidden[0] == "license");
+                because.ItsTrue($"the listing says why it won't run ({outcome.Text})", outcome.Text.Contains("license (not run: the 'license' command has the same name)"));
+                because.ItsTrue("bam license answers with the built-in's usage", outcome.MenuAnswer?.ExitCode == 0 && (outcome.MenuAnswer?.Text.Contains("Usage: bam license") ?? false));
+            })
+            .SoBeHappy()
+            .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void SayNoneWhenThereIsNothingToList()
         {
             When.A<CommandHelp>("says none when there are no menus or tools",
@@ -168,11 +187,16 @@ namespace Bam.Tests.Unit
 
         private static CommandHelp CreateHelp(params string[] toolNames)
         {
+            return CreateHelp(new BuiltInCommand[] { }, toolNames);
+        }
+
+        private static CommandHelp CreateHelp(IEnumerable<BuiltInCommand> builtIns, params string[] toolNames)
+        {
             IMenuProvider menuProvider = BamConsoleContext.Current.ServiceRegistry.Get<IMenuProvider>();
             IEnumerable<MenuSpecs> specs = new MenuSpecs[] { new MenuSpecs(typeof(DispatchFixtureMenu), typeof(ConsoleCommandAttribute)) }
                 .Concat(MenuSpecs.Scan(typeof(GenerateMenuContainer).Assembly));
             List<IMenu> menus = specs.SelectMany(spec => spec.CreateMenus(menuProvider)).ToList();
-            return new CommandHelp(menus, toolNames);
+            return new CommandHelp(menus, toolNames, builtIns);
         }
 
         private sealed record HiddenOutcome(List<string> Runnable, List<string> Hidden, string Text, HelpAnswer? MenuAnswer);

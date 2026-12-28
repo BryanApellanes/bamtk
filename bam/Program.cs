@@ -53,9 +53,10 @@ namespace Bam
         /// <returns>The exit code, or null for any other command.</returns>
         static int? RunLegalNotices(string[] args)
         {
-            // Not disposed: the process's standard output stays open for the rest of the run.
+            // Not disposed: the process's standard output stays open for the rest of the run. Files are copied to the raw
+            // stream unchanged; text goes through Console.Out so it is encoded the way the console expects.
             Stream output = System.Console.OpenStandardOutput();
-            LegalNotices notices = new LegalNotices(LegalNotices.GetToolVersion(), new ShippedFileLocator(), output, System.Console.Error);
+            LegalNotices notices = new LegalNotices(LegalNotices.GetToolVersion(), new ShippedFileLocator(), output, System.Console.Out, System.Console.Error);
             return notices.Run(args);
         }
 

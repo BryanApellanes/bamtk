@@ -51,11 +51,10 @@ namespace Bam.Legal
             "The notices are long; page them with: bam license --third-party | more"
         }) + Environment.NewLine;
 
-        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
-
         private readonly string _version;
         private readonly IShippedFileLocator _locator;
         private readonly Stream _output;
+        private readonly TextWriter _text;
         private readonly TextWriter _error;
 
         /// <summary>
@@ -63,17 +62,23 @@ namespace Bam.Legal
         /// </summary>
         /// <param name="version">The package version, for example <c>2.0.0</c>.</param>
         /// <param name="locator">Finds the shipped files.</param>
-        /// <param name="output">Where the notices and files go; files are copied to it unchanged.</param>
+        /// <param name="output">Where the shipped files go, copied to it unchanged: the standard output stream.</param>
+        /// <param name="text">
+        /// Where text goes (the version, the usage and a <c>--path</c> path), in the writer's own encoding:
+        /// <c>Console.Out</c>, so another program reading the console gets the characters it expects.
+        /// </param>
         /// <param name="error">Where a missing file or a wrong argument is reported.</param>
-        public LegalNotices(string version, IShippedFileLocator locator, Stream output, TextWriter error)
+        public LegalNotices(string version, IShippedFileLocator locator, Stream output, TextWriter text, TextWriter error)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(version);
             ArgumentNullException.ThrowIfNull(locator);
             ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(text);
             ArgumentNullException.ThrowIfNull(error);
             _version = version;
             _locator = locator;
             _output = output;
+            _text = text;
             _error = error;
         }
 
@@ -134,21 +139,32 @@ namespace Bam.Legal
             }
 
             string[] options = args.Skip(1).ToArray();
-            if (options.Length == 1 && CommandHelp.IsHelpFlag(options[0]))
+            if ((options.Length == 1 && CommandHelp.IsHelpFlag(options[0])) || options.Any(CommandHelp.IsHelpOption))
             {
                 WriteText(Usage);
                 return 0;
             }
 
-            bool thirdParty = options.Count(IsThirdPartyOption) == 1;
-            bool pathOnly = options.Count(IsPathOption) == 1;
-            int known = (thirdParty ? 1 : 0) + (pathOnly ? 1 : 0);
-            if (known == options.Length)
+            string[] unknown = options.Where(option => !IsThirdPartyOption(option) && !IsPathOption(option)).ToArray();
+            if (unknown.Length > 0)
             {
-                return Print(thirdParty ? LegalNoticeFiles.ThirdPartyNotices : LegalNoticeFiles.License, pathOnly);
+                string noun = unknown.Length == 1 ? "argument" : "arguments";
+                return Reject($"unknown {noun} {string.Join(", ", unknown.Select(option => $"'{option}'"))}");
             }
 
-            _error.Write($"bam license: unknown argument '{string.Join(" ", options)}'.{Environment.NewLine}{Environment.NewLine}{Usage}");
+            int thirdParty = options.Count(IsThirdPartyOption);
+            int pathOnly = options.Count(IsPathOption);
+            if (thirdParty > 1 || pathOnly > 1)
+            {
+                return Reject($"'{(thirdParty > 1 ? ThirdPartyOption : PathOption)}' is given more than once");
+            }
+
+            return Print(thirdParty == 1 ? LegalNoticeFiles.ThirdPartyNotices : LegalNoticeFiles.License, pathOnly == 1);
+        }
+
+        private int Reject(string problem)
+        {
+            _error.Write($"bam license: {problem}.{Environment.NewLine}{Environment.NewLine}{Usage}");
             return 1;
         }
 
@@ -205,9 +221,8 @@ namespace Bam.Legal
 
         private void WriteText(string text)
         {
-            byte[] bytes = Utf8NoBom.GetBytes(text);
-            _output.Write(bytes, 0, bytes.Length);
-            _output.Flush();
+            _text.Write(text);
+            _text.Flush();
         }
     }
 }

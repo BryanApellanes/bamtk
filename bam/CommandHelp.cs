@@ -41,9 +41,10 @@ namespace Bam
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            // The broker resolves menus first, so a tool with a menu's name can't run (bamtk#300).
-            this.HiddenToolNames = tools.Where(name => FindMenu(name) != null).ToList();
-            this.ToolNames = tools.Where(name => FindMenu(name) == null).ToList();
+            // The broker resolves menus first, so a tool with a menu's name can't run (bamtk#300); bam answers a built-in
+            // such as license before the broker, so a tool with a built-in's name can't run either.
+            this.HiddenToolNames = tools.Where(IsHiddenTool).ToList();
+            this.ToolNames = tools.Where(name => !IsHiddenTool(name)).ToList();
         }
 
         /// <summary>Gets the menus, one per name, in name order.</summary>
@@ -56,8 +57,8 @@ namespace Bam
         public IReadOnlyList<string> ToolNames { get; }
 
         /// <summary>
-        /// Gets the names of external tools that a menu of the same name hides, in name order. bam runs the menu, never
-        /// the tool.
+        /// Gets the names of external tools that a menu or built-in command of the same name hides, in name order. bam
+        /// runs the command, never the tool.
         /// </summary>
         public IReadOnlyList<string> HiddenToolNames { get; }
 
@@ -235,6 +236,11 @@ namespace Bam
         public BuiltInCommand? FindBuiltIn(string name)
         {
             return BuiltIns.FirstOrDefault(command => string.Equals(command.Name, name, StringComparison.Ordinal));
+        }
+
+        private bool IsHiddenTool(string name)
+        {
+            return FindMenu(name) != null || FindBuiltIn(name) != null;
         }
 
         private bool IsTool(string name)
