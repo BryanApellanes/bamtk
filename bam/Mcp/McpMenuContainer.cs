@@ -87,11 +87,7 @@ namespace Bam.Mcp
                 McpToolCallOutcome outcome;
                 try
                 {
-                    outcome = command.RunCallAsync(target, tool, arguments, stop.Token).GetAwaiter().GetResult();
-                }
-                catch (OperationCanceledException) when (stop.IsCancellationRequested)
-                {
-                    throw new McpClientException(Stopped(tool));
+                    outcome = RunCall(command, target, tool, arguments, stop.Token);
                 }
                 finally
                 {
@@ -103,6 +99,29 @@ namespace Bam.Mcp
                 {
                     throw new McpClientException(Refusal(tool, outcome.Ending));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Runs one tool call until it ends or <paramref name="stop"/> is cancelled (Ctrl+C).  A stopped call ends with
+        /// <see cref="Stopped"/>, which claims no outcome.
+        /// </summary>
+        /// <param name="command">The command that runs the call.</param>
+        /// <param name="target">The server, or null for the last one signed in to.</param>
+        /// <param name="tool">The tool's name.</param>
+        /// <param name="arguments">The tool's arguments.</param>
+        /// <param name="stop">Cancelled when the user stops the call.</param>
+        /// <returns>How the call ended.</returns>
+        /// <exception cref="McpClientException">The call was stopped; the message is <see cref="Stopped"/>.</exception>
+        public static McpToolCallOutcome RunCall(McpCommand command, Uri? target, string tool, System.Text.Json.Nodes.JsonObject arguments, CancellationToken stop)
+        {
+            try
+            {
+                return command.RunCallAsync(target, tool, arguments, stop).GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                throw new McpClientException(Stopped(tool));
             }
         }
 

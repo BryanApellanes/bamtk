@@ -598,15 +598,15 @@ namespace Bam.Tests.Unit
                         server.AfterApprovalRun = () => stop.Cancel();
                         try
                         {
-                            McpToolCallOutcome outcome = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token).GetAwaiter().GetResult();
+                            // The menu's own Ctrl+C path: the line comes from its catch, not from the test.
+                            McpToolCallOutcome outcome = McpMenuContainer.RunCall(command, null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token);
                             thrown = "no exception: " + outcome.Ending;
                             stopped = string.Empty;
                         }
-                        catch (OperationCanceledException ex)
+                        catch (McpClientException ex)
                         {
-                            // The same line the menu's catch prints for this exception.
                             thrown = ex.GetType().Name;
-                            stopped = McpMenuContainer.Stopped("file_write");
+                            stopped = ex.Message;
                         }
                     }
 
@@ -616,7 +616,7 @@ namespace Bam.Tests.Unit
                 .TheTest
                 .ShouldPass<RanThenStoppedPrinted>((because, outcome) =>
                 {
-                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown == nameof(OperationCanceledException) || outcome.Thrown == nameof(TaskCanceledException));
+                    because.ItsTrue($"the menu stops the call with its own line ({outcome.Thrown})", outcome.Thrown == nameof(McpClientException));
                     because.ItsTrue($"it says the tool may already have run ({outcome.Stopped})", outcome.Stopped == "Stopped waiting. The call to file_write was cancelled, but it may already have run: the server decides. Check before calling it again.");
                     because.ItsTrue("and never that it wasn't run", !outcome.Stopped.Contains("wasn't run", StringComparison.Ordinal) && !outcome.Printed.Contains("wasn't run", StringComparison.Ordinal));
                     because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
