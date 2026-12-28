@@ -154,7 +154,7 @@ The commands are named `key-create` and `key-show`. Typing them as two words wor
 bam catalog check --file=catalog/catalog.json
 ```
 
-- A sound catalog prints one line saying what it holds, for example `... is sound: 21 applications, 9 products, 7 SKUs, 3 bundles and 18 domains.`, and exits 0.
+- A sound catalog prints one line saying what it holds, for example `... is sound: 21 applications, 9 products, 7 SKUs, 3 bundles and 18 domains.`, and exits 0. A `Warning: application <handle>: ...` line can follow the summary, one for each application without `customerAddresses`, which is read as `product-host`. Warnings aren't problems: the exit code stays 0, and a broken catalog prints none.
 - A broken one prints `... has N problems:` and one `- subject: what's wrong` line per problem, then a one-line summary, and exits 1. That covers a missing file, a file that isn't JSON, an unknown or repeated key, and every rule finding: a duplicate handle, a link to an entry that doesn't exist, a reserved name, a bad value.
 - `--file` can be relative to the current folder, and can be given as `--file <path>` too.
 - Text from the file is printed with control characters and direction overrides removed, so a hostile file can't send terminal escapes.

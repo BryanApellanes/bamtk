@@ -63,6 +63,8 @@ namespace Bam.Tests.Unit
                 {
                     because.ItsTrue($"a sound catalog has no problems ({outcome.Sound.Output})", outcome.Sound.Problems == 0);
                     because.ItsTrue("and says what it holds", outcome.Sound.Output.Contains("is sound: 2 applications, 1 product, 1 SKU, 1 bundle and 1 domain.", StringComparison.Ordinal));
+                    because.ItsTrue("and warns, without a problem, about each application that leaves customerAddresses out", outcome.Sound.Output.Contains("Warning: application logger: It has no customerAddresses, so it's read as product-host", StringComparison.Ordinal) && outcome.Sound.Output.Contains("Warning: application identity: It has no customerAddresses", StringComparison.Ordinal));
+                    because.ItsTrue($"a broken catalog prints no warnings, only its problems ({outcome.Broken.Output})", !outcome.Broken.Output.Contains("Warning:", StringComparison.Ordinal));
                     because.ItsTrue($"a broken catalog lists each problem ({outcome.Broken.Output})", outcome.Broken.Problems == 3 && outcome.Broken.Output.Contains("has 3 problems:", StringComparison.Ordinal));
                     because.ItsTrue("including the duplicate handle", outcome.Broken.Output.Contains("- application logger: Another application already has the handle 'logger'.", StringComparison.Ordinal));
                     because.ItsTrue("the unknown product", outcome.Broken.Output.Contains("- sku lumberjack-1gb: It names product 'lumberjacks', which the catalog doesn't define.", StringComparison.Ordinal));
