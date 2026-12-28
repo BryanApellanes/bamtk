@@ -56,6 +56,15 @@ A call that needs your approval opens the approval page in your browser, once, a
 
 `bam` only opens or prints an approval link that is https on the MCP server's own host; any other address is refused and the call stops. It speaks MCP 2026-07-28 and still works with servers on 2025-11-25; on those it never sends a call a second time, so Ctrl+C there stops the held call and tells the server, and the server ends the approval in its own time.
 
+```
+bam --version
+bam license
+bam license --third-party | more
+bam license --third-party --path
+```
+
+`bam --version` prints the version, the copyright line and the no-warranty notice. `bam license` prints the LICENSE file shipped in the package, and `bam license --third-party` the notices for the third-party libraries it ships (`THIRD-PARTY-NOTICES.txt`, which is long, so page it or redirect it to a file). Both write the files as shipped to standard output. `--path`, with or without `--third-party`, prints the file's full path instead. If a file is missing, bam names it and exits 1.
+
 ## More
 
 - [bam-toolkit.sh](https://bam-toolkit.sh): guides and reference.
@@ -67,4 +76,4 @@ A call that needs your approval opens the approval page in your browser, once, a
 
 Copyright (C) 2015-2026 Bryan Apellanes
 
-bam-toolkit is licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The license adds a permission under GPL section 7 for the database drivers it names: Microsoft.Data.SqlClient and Microsoft.Data.SqlClient.SNI.runtime, Npgsql, System.Data.SQLite, MySql.Data, Oracle.ManagedDataAccess.Core, and FirebirdSql.Data.FirebirdClient. See [LICENSE](https://github.com/BryanApellanes/bamtk/blob/bamtk/LICENSE) for the full terms; the LICENSE file is also in the package.
+bam-toolkit is licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The license adds a permission under GPL section 7 for the database drivers it names: Microsoft.Data.SqlClient and Microsoft.Data.SqlClient.SNI.runtime, Npgsql, System.Data.SQLite, MySql.Data, Oracle.ManagedDataAccess.Core, and FirebirdSql.Data.FirebirdClient. See [LICENSE](https://github.com/BryanApellanes/bamtk/blob/bamtk/LICENSE) for the full terms; the LICENSE file is also in the package, and `bam license` prints it.
