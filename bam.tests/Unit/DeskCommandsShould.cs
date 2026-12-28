@@ -336,7 +336,7 @@ namespace Bam.Tests.Unit
 
         private static HttpStatusCode Send(HttpClient client, HttpRequestMessage request)
         {
-            using HttpResponseMessage response = client.Send(request);
+            using HttpResponseMessage response = client.SendAsync(request).GetAwaiter().GetResult();
             return response.StatusCode;
         }
 
