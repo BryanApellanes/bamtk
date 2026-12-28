@@ -12,6 +12,8 @@ namespace Bam
     {
         static void Main(string[] args)
         {
+            // The card command "bam desk run <id>" names its id without an option (bamtk#450).
+            args = Bam.Desk.DeskMenuContainer.NormalizeRun(args);
             Configure();
             HelpAnswer? help = CreateHelp().Answer(args);
             if (help != null)
