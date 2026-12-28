@@ -45,6 +45,15 @@ bam mcp tools
 
 signs you in to an MCP server and lists its tools.
 
+```
+bam --version
+bam license
+bam license --third-party | more
+bam license --third-party --path
+```
+
+`bam --version` prints the version, the copyright line and the no-warranty notice. `bam license` prints the LICENSE file shipped in the package, and `bam license --third-party` the notices for the third-party libraries it ships (`THIRD-PARTY-NOTICES.txt`, which is long, so page it or redirect it to a file). Both write the files as shipped to standard output. `--path`, with or without `--third-party`, prints the file's full path instead. If a file is missing, bam names it and exits 1.
+
 ## More
 
 - [bam-toolkit.sh](https://bam-toolkit.sh): guides and reference.
@@ -56,4 +65,4 @@ signs you in to an MCP server and lists its tools.
 
 Copyright (C) 2015-2026 Bryan Apellanes
 
-bam-toolkit is licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The license adds a permission under GPL section 7 for the database drivers it names: Microsoft.Data.SqlClient and Microsoft.Data.SqlClient.SNI.runtime, Npgsql, System.Data.SQLite, MySql.Data, Oracle.ManagedDataAccess.Core, and FirebirdSql.Data.FirebirdClient. See [LICENSE](https://github.com/BryanApellanes/bamtk/blob/bamtk/LICENSE) for the full terms; the LICENSE file is also in the package. The third-party packages bundled in the tool, with each one's license and notice texts, are listed in [THIRD-PARTY-NOTICES.txt](https://github.com/BryanApellanes/bamtk/blob/bamtk/bam/THIRD-PARTY-NOTICES.txt), also at the package root.
+bam-toolkit is licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The license adds a permission under GPL section 7 for the database drivers it names: Microsoft.Data.SqlClient and Microsoft.Data.SqlClient.SNI.runtime, Npgsql, System.Data.SQLite, MySql.Data, Oracle.ManagedDataAccess.Core, and FirebirdSql.Data.FirebirdClient. See [LICENSE](https://github.com/BryanApellanes/bamtk/blob/bamtk/LICENSE) for the full terms; the LICENSE file is also in the package, and `bam license` prints it. The third-party packages bundled in the tool, with each one's license and notice texts, are listed in [THIRD-PARTY-NOTICES.txt](https://github.com/BryanApellanes/bamtk/blob/bamtk/bam/THIRD-PARTY-NOTICES.txt), also at the package root.

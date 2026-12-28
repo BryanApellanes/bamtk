@@ -10,5 +10,6 @@ The first release on nuget.org.
 - `bam mcp login`, `tools`, `call` and `logout`: sign in to an MCP server and call its tools.
 - `bam catalog check`: say whether a catalog file is sound and list its problems.
 - `bam --help`, `bam help` and `bam <command> --help` list the commands bam can run; an unknown command exits 1.
+- `bam --version` prints the version, the copyright line and the no-warranty notice; `bam license` prints the shipped LICENSE and `bam license --third-party` the shipped third-party notices; `--path` prints the file's path.
 - Tools in the toolkit directory (`.bam/tools`) run as `bam <tool>`.
 - `THIRD-PARTY-NOTICES.txt` at the package root carries the license and notice texts of the bundled third-party packages.
