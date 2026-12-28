@@ -73,13 +73,78 @@ namespace Bam.Mcp
             }
 
             McpCommand command = Command();
-            McpToolResult result = command.CallAsync(McpCommand.ParseServer(server), tool, McpCommand.ParseToolArguments(args)).GetAwaiter().GetResult();
-            command.WriteResult(result);
-
-            if (result.IsError)
+            Uri? target = McpCommand.ParseServer(server);
+            System.Text.Json.Nodes.JsonObject arguments = McpCommand.ParseToolArguments(args);
+            using (CancellationTokenSource stop = new CancellationTokenSource())
             {
-                throw new McpClientException($"The tool {ServerText.Printable(tool)} reported an error.");
+                // The first Ctrl+C stops the wait and lets bam ask the server to cancel the call; a second one ends bam at once.
+                ConsoleCancelEventHandler onCancel = (sender, e) =>
+                {
+                    e.Cancel = !stop.IsCancellationRequested;
+                    stop.Cancel();
+                };
+                System.Console.CancelKeyPress += onCancel;
+                McpToolCallOutcome outcome;
+                try
+                {
+                    outcome = RunCall(command, target, tool, arguments, stop.Token);
+                }
+                finally
+                {
+                    System.Console.CancelKeyPress -= onCancel;
+                }
+
+                command.WriteResult(outcome.Result);
+                if (outcome.IsRefused)
+                {
+                    throw new McpClientException(Refusal(tool, outcome.Ending));
+                }
             }
+        }
+
+        /// <summary>
+        /// Runs one tool call until it ends or <paramref name="stop"/> is cancelled (Ctrl+C).  A stopped call ends with
+        /// <see cref="Stopped"/>, which claims no outcome.
+        /// </summary>
+        /// <param name="command">The command that runs the call.</param>
+        /// <param name="target">The server, or null for the last one signed in to.</param>
+        /// <param name="tool">The tool's name.</param>
+        /// <param name="arguments">The tool's arguments.</param>
+        /// <param name="stop">Cancelled when the user stops the call.</param>
+        /// <returns>How the call ended.</returns>
+        /// <exception cref="McpClientException">The call was stopped; the message is <see cref="Stopped"/>.</exception>
+        public static McpToolCallOutcome RunCall(McpCommand command, Uri? target, string tool, System.Text.Json.Nodes.JsonObject arguments, CancellationToken stop)
+        {
+            try
+            {
+                return command.RunCallAsync(target, tool, arguments, stop).GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                throw new McpClientException(Stopped(tool));
+            }
+        }
+
+        /// <summary>
+        /// The line Ctrl+C ends a call with.  It claims no outcome: the tool may have run before its answer arrived (an
+        /// approved call bambot already ran, or a call that needed no approval), and only the server knows.
+        /// </summary>
+        /// <param name="tool">The tool's name.</param>
+        /// <returns>The line.</returns>
+        public static string Stopped(string tool)
+        {
+            return $"Stopped waiting. The call to {ServerText.Printable(tool)} was cancelled, but it may already have run: the server decides. Check before calling it again.";
+        }
+
+        /// <summary>The line a refused call ends with, after the server's own answer has been printed once.</summary>
+        /// <param name="tool">The tool's name.</param>
+        /// <param name="ending">How the call ended.</param>
+        /// <returns>The line.</returns>
+        public static string Refusal(string tool, McpCallEnding ending)
+        {
+            return ending == McpCallEnding.Failed
+                ? $"The tool {ServerText.Printable(tool)} reported an error."
+                : $"The call to {ServerText.Printable(tool)} ended without running it this time ({ending}).";
         }
 
         /// <summary><c>bam mcp logout [--server=...]</c>: forgets the server's client id, key and sign-in.</summary>

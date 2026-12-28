@@ -79,6 +79,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Unit-test the third-party notices check
+        run: python3 -I -B bam/scripts/third_party_notices_test.py
+
       - name: Pack, clean-install and run the tool
         run: bash bam/scripts/test-tool-install.sh --package-out "$RUNNER_TEMP/handoff"
 

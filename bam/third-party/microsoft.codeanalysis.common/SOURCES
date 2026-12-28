@@ -1,0 +1,8 @@
+# <file> <where it was copied from>. The package's only text is ThirdPartyNotices.rtf, RTF markup ending in a NUL byte,
+# which third_party_notices.py leaves out (PACKAGE_SKIPPED_TEXTS). These are Roslyn's license and third-party notices as
+# plain text, at the commit its nuspec names (bamtk#573). The RTF holds Roslyn's MIT license (the text of License.txt,
+# with its copyright on one line) under Microsoft's "THIRD-PARTY SOFTWARE NOTICES AND INFORMATION" heading; it wasn't
+# converted, these files were copied instead.
+version 5.0.0
+License.txt https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/License.txt
+THIRD-PARTY-NOTICES.txt https://github.com/dotnet/roslyn/blob/6c4a46a31302167b425d5e0a31ea83c9a9aa1d09/THIRD-PARTY-NOTICES.txt

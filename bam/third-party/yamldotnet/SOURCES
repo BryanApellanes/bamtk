@@ -1,0 +1,11 @@
+# <file> <where it was copied from>.
+# The package carries no license or notice file. These are the license and notice files at the root of the source
+# repository its nuspec names, at the commit (or the release tag's commit) it was built from (bamtk#573).
+# aspnetcore-ObjectPool-notice.txt is the notice on the ASP.NET Core object pool code compiled into the dll,
+# copied verbatim from the source at the same commit; aspnetcore-LICENSE.txt is ASP.NET Core's license at the commit
+# that notice names.
+version 18.1.2
+LICENSE.txt https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE.txt
+LICENSE-libyaml https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/LICENSE-libyaml
+aspnetcore-ObjectPool-notice.txt https://github.com/aaubry/YamlDotNet/blob/96e95091cd4f554fe0e6b5adfdd78032aed87272/YamlDotNet/Core/ObjectPool/DefaultObjectPool.cs#L23-L25
+aspnetcore-LICENSE.txt https://github.com/dotnet/aspnetcore/blob/2f1db20456007c9515068a35a65afdf99af70bc6/LICENSE.txt

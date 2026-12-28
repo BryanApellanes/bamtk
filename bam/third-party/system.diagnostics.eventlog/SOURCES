@@ -1,0 +1,5 @@
+# <file> <where it was copied from>. The package carries only the .NET runtime's THIRD-PARTY-NOTICES.TXT, not its own
+# license. LICENSE.TXT is the .NET runtime's license (src/runtime in dotnet/dotnet), at the commit its nuspec names
+# (bamtk#573).
+version 10.0.1
+LICENSE.TXT https://github.com/dotnet/dotnet/blob/fad253f51b461736dfd3cd9c15977bb7493becef/src/runtime/LICENSE.TXT

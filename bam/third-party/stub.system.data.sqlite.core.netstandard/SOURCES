@@ -1,0 +1,6 @@
+# <file> <where it was copied from>.
+# The package carries no license file; its nuspec's licenseUrl is https://www.sqlite.org/copyright.html. LICENSE.md is SQLite's own
+# statement of that public-domain status, from its official GitHub mirror (bamtk#573). The commit is the mirror's
+# master on 2026-12-27, not the SQLite release inside 1.0.119.
+version 1.0.119
+LICENSE.md https://github.com/sqlite/sqlite/blob/8a76202d64b84b0fb2a4f28b7b7e228b3fd328a0/LICENSE.md
