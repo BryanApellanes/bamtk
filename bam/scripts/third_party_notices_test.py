@@ -96,7 +96,9 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         f.package("Beta", "2.0.0", ["Beta.dll"], "<licenseUrl>https://example.invalid/beta</licenseUrl>", {})
         f.package("Shared", "3.0.0", ["Shared.dll"], "<license type=\"expression\">MIT</license>",
                   {"LICENSE.txt": "MIT License\n\nCopyright (c) Alpha\n"})
-        f.package("Unshipped", "1.0.0", ["Unshipped.dll"], "<license type=\"expression\">MIT</license>", {})
+        f.package("Unshipped", "1.0.0", ["_._"], "<license type=\"expression\">MIT</license>", {})
+        f.package("Framework", "1.0.0", ["Framework.dll"], "<license type=\"expression\">MIT</license>",
+                  {"LICENSE.txt": "MIT License\n\nCopyright (c) Framework\n"})
         f.project("bam")
         f.write_assets()
         beta = os.path.join(f.texts, "beta")
@@ -121,6 +123,9 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         self.assertIn("Beta notice", notices)
         self.assertIn("https://example.invalid/beta/COPYING", notices)
         self.assertNotIn("Unshipped", notices)
+        # A package whose file the build host's shared framework provides is listed all the same, so the file is
+        # the same on every host.
+        self.assertIn("Framework 1.0.0\nFiles: Framework.dll", notices)
         self.assertNotIn("bam.dll", notices)
         self.assertNotIn("not this", notices)
         self.assertNotIn("\r", notices)
