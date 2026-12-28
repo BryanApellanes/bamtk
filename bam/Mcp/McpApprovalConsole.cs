@@ -68,7 +68,7 @@ namespace Bam.Mcp
         /// <inheritdoc />
         public void Cancelling()
         {
-            _output.WriteLine("Stopping: asking the server to cancel the approval.");
+            _output.WriteLine("Stopping: asking the server to cancel the call.");
         }
     }
 }

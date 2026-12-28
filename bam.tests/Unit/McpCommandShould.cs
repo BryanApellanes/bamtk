@@ -575,9 +575,53 @@ namespace Bam.Tests.Unit
                 .ShouldPass<CancelPrinted>((because, outcome) =>
                 {
                     because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
-                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the approval.") == 1);
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
                     because.ItsTrue($"cancel is sent once ({outcome.Cancels}) with the state as received", outcome.Cancels == 1 && outcome.CancelKeptState);
                     because.ItsTrue("nothing ran", outcome.Runs == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
+        public void NeverSayAStoppedCallDidntRunWhenItRanBeforeItsAnswerArrived()
+        {
+            When.A<McpCommandScenario>("Ctrl+C after the approved tool ran but before its answer arrived sends cancel once and says the tool may already have run", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = true, ApprovalStateOnlyRounds = 1, ApprovalRunThenHold = true };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    string stopped;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                    {
+                        server.AfterApprovalRun = () => stop.Cancel();
+                        try
+                        {
+                            McpToolCallOutcome outcome = command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=demo.txt"), stop.Token).GetAwaiter().GetResult();
+                            thrown = "no exception: " + outcome.Ending;
+                            stopped = string.Empty;
+                        }
+                        catch (OperationCanceledException ex)
+                        {
+                            // The same line the menu's catch prints for this exception.
+                            thrown = ex.GetType().Name;
+                            stopped = McpMenuContainer.Stopped("file_write");
+                        }
+                    }
+
+                    int cancels = server.ApprovalCalls.Count(call => call["inputResponses"]?["approval"]?["action"]?.GetValue<string>() == "cancel");
+                    return new RanThenStoppedPrinted(thrown, stopped, output.ToString(), cancels, server.CancelAnswers.ToList(), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<RanThenStoppedPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown == nameof(OperationCanceledException) || outcome.Thrown == nameof(TaskCanceledException));
+                    because.ItsTrue($"it says the tool may already have run ({outcome.Stopped})", outcome.Stopped == "Stopped waiting. The call to file_write was cancelled, but it may already have run: the server decides. Check before calling it again.");
+                    because.ItsTrue("and never that it wasn't run", !outcome.Stopped.Contains("wasn't run", StringComparison.Ordinal) && !outcome.Printed.Contains("wasn't run", StringComparison.Ordinal));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
+                    because.ItsTrue($"cancel is sent once ({outcome.Cancels}), and the server answers that it already ran ({string.Join(" | ", outcome.CancelAnswers)})", outcome.Cancels == 1 && outcome.CancelAnswers.Count == 1 && outcome.CancelAnswers[0].Contains("already ran", StringComparison.Ordinal));
+                    because.ItsTrue($"the tool ran once ({outcome.Runs})", outcome.Runs == 1);
                 })
                 .SoBeHappy()
                 .UnlessItFailed();
@@ -603,7 +647,7 @@ namespace Bam.Tests.Unit
                 .ShouldPass<LegacyCancelPrinted>((because, outcome) =>
                 {
                     because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
-                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the approval.") == 1);
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
                     because.ItsTrue($"the tool is called exactly once ({outcome.CallIds.Count})", outcome.CallIds.Count == 1);
                     because.ItsTrue($"and the held call is named once by notifications/cancelled ({string.Join(",", outcome.Cancelled)})", outcome.Cancelled.Count == 1 && outcome.Cancelled[0] == outcome.CallIds[0]);
                     because.ItsTrue($"after the link was accepted ({outcome.Answers}), nothing ran", outcome.Answers == "accept" && outcome.Runs == 0);
@@ -655,7 +699,7 @@ namespace Bam.Tests.Unit
                 .ShouldPass<LegacyCancelPrinted>((because, outcome) =>
                 {
                     because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
-                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the approval.") == 1);
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the call.") == 1);
                     because.ItsTrue($"the tool is called exactly once ({outcome.CallIds.Count})", outcome.CallIds.Count == 1);
                     because.ItsTrue($"and that call is named once by notifications/cancelled ({string.Join(",", outcome.Cancelled)})", outcome.Cancelled.Count == 1 && outcome.Cancelled[0] == outcome.CallIds[0]);
                     because.ItsTrue($"no link was answered ({outcome.Answers}) and nothing ran", outcome.Answers.Length == 0 && outcome.Runs == 0);
@@ -838,6 +882,8 @@ namespace Bam.Tests.Unit
         private sealed record BadLinks(List<BadLinkLine> Lines);
 
         private sealed record CancelPrinted(string Thrown, string Printed, int Cancels, bool CancelKeptState, int Runs);
+
+        private sealed record RanThenStoppedPrinted(string Thrown, string Stopped, string Printed, int Cancels, List<string> CancelAnswers, int Runs);
 
         private sealed record OlderOwnerPrinted(string Ending, string Refusal, int Printed, int Calls, string ErrorEnding, string ErrorRefusal);
 

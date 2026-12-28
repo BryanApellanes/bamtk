@@ -77,7 +77,7 @@ namespace Bam.Mcp
             System.Text.Json.Nodes.JsonObject arguments = McpCommand.ParseToolArguments(args);
             using (CancellationTokenSource stop = new CancellationTokenSource())
             {
-                // The first Ctrl+C stops the wait and lets bam cancel the approval; a second one ends bam at once.
+                // The first Ctrl+C stops the wait and lets bam ask the server to cancel the call; a second one ends bam at once.
                 ConsoleCancelEventHandler onCancel = (sender, e) =>
                 {
                     e.Cancel = !stop.IsCancellationRequested;
@@ -91,7 +91,7 @@ namespace Bam.Mcp
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested)
                 {
-                    throw new McpClientException($"Stopped. {ServerText.Printable(tool)} wasn't run by this command.");
+                    throw new McpClientException(Stopped(tool));
                 }
                 finally
                 {
@@ -104,6 +104,17 @@ namespace Bam.Mcp
                     throw new McpClientException(Refusal(tool, outcome.Ending));
                 }
             }
+        }
+
+        /// <summary>
+        /// The line Ctrl+C ends a call with.  It claims no outcome: the tool may have run before its answer arrived (an
+        /// approved call bambot already ran, or a call that needed no approval), and only the server knows.
+        /// </summary>
+        /// <param name="tool">The tool's name.</param>
+        /// <returns>The line.</returns>
+        public static string Stopped(string tool)
+        {
+            return $"Stopped waiting. The call to {ServerText.Printable(tool)} was cancelled, but it may already have run: the server decides. Check before calling it again.";
         }
 
         /// <summary>The line a refused call ends with, after the server's own answer has been printed once.</summary>

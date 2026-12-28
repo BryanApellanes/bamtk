@@ -82,6 +82,19 @@ namespace Bam.Tests.TestClasses
         /// <summary>A 2025-11-25 approved call is held after the elicitation is answered until the request is stopped.</summary>
         internal bool ApprovalHoldLegacyForever { get; set; }
 
+        /// <summary>
+        /// A 2026-07-28 approved call runs the tool on its concluding round, then holds the answer until the request is
+        /// stopped (or ten seconds pass), as bambot does when Ctrl+C lands after the run and before the answer arrives.
+        /// A later cancel is answered with bambot's "already ran" sentence.
+        /// </summary>
+        internal bool ApprovalRunThenHold { get; set; }
+
+        /// <summary>Called once the held call has run, to press Ctrl+C at that moment.</summary>
+        internal Action? AfterApprovalRun { get; set; }
+
+        /// <summary>The text of each answer to a <c>cancel</c> or <c>decline</c>, in order.</summary>
+        internal List<string> CancelAnswers { get; } = new List<string>();
+
         /// <summary>The request ids named by <c>notifications/cancelled</c>, in order.</summary>
         internal List<int> CancelledRequests { get; } = new List<int>();
 
@@ -340,7 +353,11 @@ namespace Bam.Tests.TestClasses
             string? action = parameters["inputResponses"]?["approval"]?["action"]?.GetValue<string>();
             if (action is "decline" or "cancel")
             {
-                return Answer(id, Text("'file_write' didn't run: it was declined in your client. Nothing ran.", true));
+                string refusal = ApprovalRuns > 0
+                    ? "This approved call to 'file_write' already ran. Call again to ask for a new approval."
+                    : "'file_write' didn't run: it was declined in your client. Nothing ran.";
+                CancelAnswers.Add(refusal);
+                return Answer(id, Text(refusal, true));
             }
 
             string? state = parameters["requestState"]?.GetValue<string>();
@@ -381,6 +398,14 @@ namespace Bam.Tests.TestClasses
                 }
 
                 return Answer(id, new JsonObject { ["requestState"] = ApprovalState, ["resultType"] = "input_required" });
+            }
+
+            if (ApprovalRunThenHold)
+            {
+                JsonObject ran = Conclude();
+                AfterApprovalRun?.Invoke();
+                await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+                return Answer(id, ran);
             }
 
             return Answer(id, Conclude());
