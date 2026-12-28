@@ -636,6 +636,35 @@ namespace Bam.Tests.Unit
         }
 
         [UnitTest(RunSynchronously = true)]
+        public void StopAHeldProductionCallOnA20251125ServerAndSaySo()
+        {
+            When.A<McpCommandScenario>("on a 2025-11-25 server, Ctrl+C on a production call held with no link says it's cancelling and sends notifications/cancelled for that call", (scenario) =>
+                {
+                    StandInMcpServer server = new StandInMcpServer(TimeProvider.System) { Latest = false, ApprovalProduction = true, ApprovalHoldLegacyForever = true };
+                    StringWriter output = new StringWriter();
+                    McpCommand command = SignedIn(server, new StandInBrowser(server), output);
+                    string thrown;
+                    using (CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
+                    {
+                        thrown = Catch(() => command.RunCallAsync(null, "file_write", McpCommand.ParseToolArguments("path=prod.txt"), stop.Token).GetAwaiter().GetResult());
+                    }
+
+                    return new LegacyCancelPrinted(thrown, output.ToString(), server.ApprovalCallIds.ToList(), server.CancelledRequests.ToList(), string.Join(",", server.ElicitationAnswers), server.ApprovalRuns);
+                })
+                .TheTest
+                .ShouldPass<LegacyCancelPrinted>((because, outcome) =>
+                {
+                    because.ItsTrue($"the command stops as cancelled ({outcome.Thrown})", outcome.Thrown.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+                    because.ItsTrue($"it says it's cancelling, once ({outcome.Printed})", Count(outcome.Printed, "Stopping: asking the server to cancel the approval.") == 1);
+                    because.ItsTrue($"the tool is called exactly once ({outcome.CallIds.Count})", outcome.CallIds.Count == 1);
+                    because.ItsTrue($"and that call is named once by notifications/cancelled ({string.Join(",", outcome.Cancelled)})", outcome.Cancelled.Count == 1 && outcome.Cancelled[0] == outcome.CallIds[0]);
+                    because.ItsTrue($"no link was answered ({outcome.Answers}) and nothing ran", outcome.Answers.Length == 0 && outcome.Runs == 0);
+                })
+                .SoBeHappy()
+                .UnlessItFailed();
+        }
+
+        [UnitTest(RunSynchronously = true)]
         public void SayA20251125ProductionCallStillWaitsForTheOwner()
         {
             When.A<McpCommandScenario>("on a 2025-11-25 server, a production call whose hold ends with the server's waiting sentence ends as an owner wait, while an access-denied error is the tool's error", (scenario) =>
